@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($response = Invoke-WebRequest -Uri \"https://www.zentriksolutions.com/\" -UseBasicParsing -TimeoutSec 20; $content = $response.Content; $content.Substring\\(10000, [Math]::Min\\(25000, $content.Length - 10000\\)\\))",
+      "PowerShell($response = Invoke-WebRequest -Uri \"https://www.zentriksolutions.com/\" -UseBasicParsing -TimeoutSec 20; $content = $response.Content; $content.Substring\\(35000, [Math]::Min\\(35000, $content.Length - 35000\\)\\))",
+      "PowerShell($css = Invoke-WebRequest -Uri \"https://www.zentriksolutions.com/_next/static/chunks/481f5b2a7ff4bcfe.css\" -UseBasicParsing -TimeoutSec 15; $css.Content)",
+      "PowerShell(Get-ChildItem -Recurse -Depth 2 -Directory | ForEach-Object { $_.FullName.Replace\\(\"C:\\\\dev\\\\zentrikFRONTEND\\\\zentrik-web\\\\\", \"\"\\) })",
+      "PowerShell(npx tsc --noEmit 2>&1)",
+      "PowerShell(npx next build 2>&1)"
+    ]
+  }
+}

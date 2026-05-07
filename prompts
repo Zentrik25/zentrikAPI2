@@ -1,0 +1,911 @@
+Yes. Your old frontend prompts were too generic. These are now customized to force the Next.js app to follow your uploaded Apple-inspired light/dark design system: Inter typography, Apple blue CTAs, pill buttons, glass nav, 8px cards, soft shadows, light gray surfaces, dark surfaces, and strict spacing/radius rules.  
+
+Use these prompts **one by one**.
+
+---
+
+# 1. Design System Foundation
+
+```text
+You are a senior Next.js frontend architect and product designer.
+
+Build the design system foundation for Zentrik Web.
+
+Use the uploaded Apple-inspired design system as the source of truth.
+
+Design requirements:
+- Font: Inter, fallback to -apple-system, BlinkMacSystemFont, SF Pro Display/Text, Helvetica Neue, Arial
+- Light mode:
+  --black: #1d1d1f
+  --white: #ffffff
+  --pure-black: #000000
+  --light-gray: #f5f5f7
+  --apple-blue: #0071e3
+  --link-blue: #0066cc
+  --link-blue-dark: #2997ff
+  --gray-80: rgba(0,0,0,0.8)
+  --gray-48: rgba(0,0,0,0.48)
+  --button-active: #ededf2
+  --filter-bg: #fafafc
+  --overlay: rgba(210,210,215,0.64)
+  --shadow-card: rgba(0,0,0,0.22) 3px 5px 30px 0px
+
+- Dark mode:
+  --black: #f5f5f7
+  --white: #000000
+  --light-gray: #1d1d1f
+  --apple-blue: #2997ff
+  --link-blue: #2997ff
+  --gray-80: rgba(255,255,255,0.8)
+  --gray-48: rgba(255,255,255,0.48)
+  --button-active: #333336
+  --filter-bg: #1c1c1e
+  --overlay: rgba(60,60,67,0.64)
+  --shadow-card: rgba(0,0,0,0.5) 3px 5px 30px 0px
+
+Dark surfaces:
+- #272729
+- #28282a
+- #2a2a2d
+- #242426
+
+Typography:
+- Hero: 56px, 600, line-height 1.07, letter-spacing -0.28px
+- Section heading: 40px, 600, line-height 1.10
+- Tile heading: 28px, 400, line-height 1.14
+- Body: 17px, 400, line-height 1.47, letter-spacing -0.374px
+- Caption: 14px, 400, line-height 1.43
+- Micro: 12px
+
+Radius:
+- 8px for cards/forms/buttons
+- 11px for filter controls
+- 980px for pill buttons
+- 50% for icon buttons
+
+Implement:
+- Tailwind config tokens
+- global CSS variables
+- light/dark theme support
+- reusable typography classes
+- reusable surface/card classes
+- button variants
+- input/form styles
+- dashboard shell styles
+
+Do not use generic shadcn defaults without adapting them to this design system.
+```
+
+---
+
+# 2. Project Setup
+
+```text
+You are a senior Next.js engineer.
+
+Create the production setup for zentrik-web.
+
+Use:
+- Next.js App Router
+- TypeScript
+- Tailwind CSS
+- shadcn/ui adapted to the Zentrik design system
+- React Hook Form
+- Zod
+- TanStack Query
+- Lucide icons
+- Recharts
+- ESLint
+- Prettier
+
+Frontend repo:
+zentrik-web
+
+Backend:
+zentrik-api
+Base URL env:
+NEXT_PUBLIC_API_URL
+
+Create:
+- src/app
+- src/components
+- src/features
+- src/lib
+- src/hooks
+- src/providers
+- src/types
+- src/styles
+
+Requirements:
+- feature-based architecture
+- no business logic inside page files
+- all API calls through feature api.ts files
+- global theme provider
+- auth provider placeholder
+- query provider
+- toast provider
+- error boundary
+- loading states
+- clean production folder structure
+```
+
+---
+
+# 3. API Client
+
+```text
+You are a senior frontend API integration engineer.
+
+Build the Zentrik API client for Next.js.
+
+Backend response envelope:
+{
+  "success": boolean,
+  "message": string,
+  "data": any,
+  "meta": object | null
+}
+
+Error envelope:
+{
+  "success": false,
+  "message": string,
+  "error_code": string,
+  "data": null
+}
+
+Implement:
+- src/lib/api/client.ts
+- src/lib/api/errors.ts
+- src/lib/api/types.ts
+- src/lib/api/pagination.ts
+- auth token injection
+- refresh token support
+- global 401 handling
+- normalized API errors
+- toast-friendly errors
+- pagination helpers
+- file download helper
+- TanStack Query defaults
+
+Rules:
+- no raw fetch in components
+- no hardcoded API URLs
+- backend base URL from NEXT_PUBLIC_API_URL
+```
+
+---
+
+# 4. Auth Pages
+
+```text
+You are a senior SaaS frontend engineer.
+
+Build Zentrik auth UI.
+
+Routes:
+- /login
+- /register
+
+Backend:
+- POST /api/v1/auth/register
+- POST /api/v1/auth/login
+- POST /api/v1/auth/refresh
+- POST /api/v1/auth/logout
+- GET /api/v1/auth/me
+
+Design:
+- centered Apple-style auth card
+- background #f5f5f7 in light mode
+- dark background #1d1d1f in dark mode
+- card radius 8px
+- card shadow: rgba(0,0,0,0.22) 3px 5px 30px 0px
+- primary button pill radius 980px
+- blue CTA #0071e3 light, #2997ff dark
+- Inter typography
+- clean error states with red focus ring
+
+Implement:
+- login form
+- register form
+- auth provider
+- token storage
+- protected-route behavior
+- redirect after login
+- logout
+- current user loading state
+- banned/inactive user handling
+```
+
+---
+
+# 5. Dashboard Shell
+
+```text
+You are a senior SaaS dashboard designer.
+
+Build the authenticated Zentrik dashboard shell.
+
+Routes:
+- /dashboard
+- /dashboard/onboarding
+- /dashboard/whatsapp
+- /dashboard/inbox
+- /dashboard/contacts
+- /dashboard/agents
+- /dashboard/knowledge
+- /dashboard/guardrails
+- /dashboard/usage
+- /dashboard/billing
+- /dashboard/settings
+
+Design:
+- Apple-inspired clean dashboard
+- sticky glass topbar using rgba(0,0,0,0.8) with backdrop blur
+- sidebar with dark surface #1d1d1f or light surface #f5f5f7 depending theme
+- nav text 12–14px
+- main content max width where appropriate
+- cards with 8px radius
+- subtle shadows on hover
+- blue active states
+- pill CTAs
+- skeleton loading states
+
+Implement:
+- sidebar
+- topbar
+- workspace switcher placeholder
+- user menu
+- breadcrumbs
+- page header component
+- empty state component
+- loading skeletons
+- error state component
+- mobile responsive nav
+```
+
+---
+
+# 6. Landing Page
+
+```text
+You are a senior landing page designer.
+
+Build the public Zentrik landing page.
+
+Route:
+/
+
+Design must follow uploaded Apple-inspired design:
+- sticky black glass nav height 48px
+- hero section with light gray #f5f5f7 in light mode
+- dark hero #1d1d1f in dark mode
+- hero title 56px, 600, line-height 1.07
+- body subtitle 21px
+- blue pill CTA
+- outline pill secondary CTA
+- card sections with 8px radius
+- dark feature section using #000000 / #1d1d1f and dark cards #272729
+- smooth minimal SaaS aesthetic
+
+Content:
+Brand: Zentrik
+Positioning:
+AI-powered business messaging platform.
+Subheadline:
+Automate WhatsApp conversations with safe, controlled AI agents.
+
+Sections:
+- hero
+- how it works
+- features
+- guardrails/safety
+- platform/admin control
+- pricing teaser
+- CTA
+
+Do not make it look like a crypto site or generic AI template.
+```
+
+---
+
+# 7. Organizations + Workspaces
+
+```text
+You are a senior frontend engineer.
+
+Build organization and workspace UI.
+
+Backend:
+- POST /api/v1/organizations
+- GET /api/v1/organizations
+- GET /api/v1/organizations/{id}
+- POST /api/v1/workspaces
+- GET /api/v1/workspaces
+- GET /api/v1/workspaces/{id}
+- PATCH /api/v1/workspaces/{id}
+- POST /api/v1/workspaces/{id}/members/invite
+- PATCH /api/v1/workspaces/{id}/members/{user_id}
+- DELETE /api/v1/workspaces/{id}/members/{user_id}
+
+Design:
+- cards on #ffffff / #f5f5f7 in light mode
+- dark cards #272729 in dark mode
+- 8px radius
+- clear hierarchy
+- compact Apple-style forms
+- filter buttons with radius 11px
+- destructive actions clean but restrained
+
+Implement:
+- organization creation
+- workspace creation
+- workspace list
+- workspace switcher
+- workspace settings
+- members table
+- invite member modal
+- role editor
+- remove member confirmation
+- suspended workspace warning
+```
+
+---
+
+# 8. Onboarding Flow
+
+```text
+You are a senior product/frontend engineer.
+
+Build the onboarding flow for Zentrik.
+
+Route:
+/dashboard/onboarding
+
+Steps:
+1. Create workspace
+2. Connect WhatsApp
+3. Configure AI agent
+4. Add knowledge
+5. Test bot
+6. Go live
+
+Backend:
+- POST /api/v1/onboarding/start
+- POST /api/v1/onboarding/callback
+- GET /api/v1/onboarding/status
+- GET /api/v1/whatsapp/oauth-url
+- POST /api/v1/whatsapp/callback
+
+Design:
+- Apple-style horizontal/vertical stepper
+- blue active step
+- muted gray completed/inactive states
+- cards with 8px radius
+- CTA buttons pill radius 980px
+- clean error cards
+- no clutter
+
+Implement:
+- onboarding progress
+- status polling
+- Meta/Facebook connect button
+- retry failed step
+- disabled future steps
+- success state
+```
+
+---
+
+# 9. WhatsApp Channel UI
+
+```text
+You are a senior frontend engineer.
+
+Build WhatsApp channel management UI.
+
+Route:
+/dashboard/whatsapp
+
+Backend:
+- GET /api/v1/whatsapp/channels
+- DELETE /api/v1/whatsapp/channels/{id}
+- GET /api/v1/whatsapp/oauth-url
+
+Design:
+- channel cards
+- status pills
+- blue CTA for connect/reconnect
+- danger zone with restrained red
+- no token display
+- Apple-style clean card spacing
+- light/dark support
+
+Implement:
+- connected numbers list
+- phone number detail
+- WABA ID display
+- webhook status
+- reconnect CTA
+- disconnect confirmation
+- empty state guiding user to onboarding
+```
+
+---
+
+# 10. Agent Configuration
+
+```text
+You are a senior AI SaaS frontend engineer.
+
+Build AI agent configuration UI.
+
+Routes:
+- /dashboard/agents
+- /dashboard/agents/[id]
+
+Backend:
+- POST /api/v1/agents
+- GET /api/v1/agents
+- GET /api/v1/agents/{id}
+- PATCH /api/v1/agents/{id}
+- DELETE /api/v1/agents/{id}
+- POST /api/v1/agents/{id}/test
+- POST /api/v1/agents/{id}/rollback/{version_id}
+
+Design:
+- premium Apple-style settings layout
+- cards with 8px radius
+- input focus blue ring
+- form sections with section labels
+- toggles clean and minimal
+- primary actions as blue pills
+- destructive actions separated
+
+Implement:
+- agent list
+- create/edit form
+- model selection
+- temperature slider
+- max token input
+- tone selector
+- business hours editor
+- escalation keywords editor
+- allowed topics
+- blocked topics
+- fallback message
+- handoff message
+- auto-reply toggle
+- test message panel
+- version history
+- rollback confirmation
+```
+
+---
+
+# 11. Knowledge Base
+
+```text
+You are a senior frontend engineer.
+
+Build Zentrik knowledge base UI.
+
+Route:
+/dashboard/knowledge
+
+Backend:
+- POST /api/v1/knowledge
+- GET /api/v1/knowledge
+- PATCH /api/v1/knowledge/{id}
+- DELETE /api/v1/knowledge/{id}
+- POST /api/v1/knowledge/reindex
+
+Design:
+- Apple-style table/list hybrid
+- filter chips radius 11px
+- cards on #ffffff or #272729
+- clean empty state
+- modal forms
+- no clutter
+
+Knowledge types:
+TEXT, URL, FAQ, POLICY, SERVICE, PRICING, HOURS, CONTACT, GENERAL
+
+Implement:
+- knowledge list
+- search/filter
+- create modal
+- edit modal/page
+- archive/delete confirmation
+- FAQ editor
+- URL entry form
+- active badge
+- version history if supported
+- reindex placeholder
+```
+
+---
+
+# 12. Guardrails
+
+```text
+You are a senior AI safety frontend engineer.
+
+Build guardrails UI.
+
+Route:
+/dashboard/guardrails
+
+Backend:
+- POST /api/v1/guardrails
+- GET /api/v1/guardrails
+- PATCH /api/v1/guardrails/{id}
+- DELETE /api/v1/guardrails/{id}
+- GET /api/v1/guardrails/log
+
+Design:
+- serious safety/control interface
+- not playful
+- compact Apple-style cards
+- status badges
+- muted grays
+- red only for dangerous/destructive states
+- blue for safe primary actions
+
+Types:
+regex_block, pii_block, link_allowlist, max_length, competitor_block, blocked_topic
+
+Actions:
+BLOCK, FLAG, STRIP, HANDOFF
+
+Implement:
+- guardrail list
+- create/edit form
+- active toggle
+- type-specific fields
+- action selector
+- flagged/blocked log table
+- delete confirmation
+```
+
+---
+
+# 13. Inbox
+
+```text
+You are a senior frontend engineer building a support inbox.
+
+Route:
+- /dashboard/inbox
+- /dashboard/inbox/[conversationId]
+
+Backend:
+- GET /api/v1/conversations
+- GET /api/v1/conversations/{id}
+- GET /api/v1/conversations/{id}/messages
+- PATCH /api/v1/conversations/{id}
+- POST /api/v1/conversations/{id}/handoff
+- POST /api/v1/conversations/{id}/resume
+- GET /api/v1/conversations/export
+
+Design:
+- clean 3-column support inbox on desktop
+- conversation list
+- message thread
+- detail/actions panel
+- Apple-style light gray background
+- dark mode surfaces #1c1c1e / #272729
+- message bubbles subtle, not cartoonish
+- blue for selected item
+- status pills
+- skeleton loading
+
+Implement:
+- filters by status
+- search by contact
+- conversation thread
+- inbound/outbound labels
+- AI/human labels
+- message status badges
+- handoff button
+- resume AI button
+- close conversation
+- export conversations
+- polling/refetch strategy
+```
+
+---
+
+# 14. Contacts
+
+```text
+You are a senior frontend engineer.
+
+Build contacts management UI.
+
+Routes:
+- /dashboard/contacts
+- /dashboard/contacts/[id]
+
+Backend:
+- GET /api/v1/contacts
+- GET /api/v1/contacts/{id}
+- PATCH /api/v1/contacts/{id}
+- POST /api/v1/contacts/{id}/block
+- POST /api/v1/contacts/{id}/unblock
+- POST /api/v1/contacts/{id}/opt-out
+- POST /api/v1/contacts/{id}/opt-in
+
+Design:
+- Apple-style table with clean row spacing
+- contact detail card
+- muted metadata
+- clean tags
+- status pills
+- confirmation dialogs
+- light/dark support
+
+Implement:
+- contacts table
+- search/filter
+- contact detail
+- recent conversations
+- notes editor
+- tags editor
+- block/unblock
+- opt-in/opt-out
+```
+
+---
+
+# 15. Usage + Analytics
+
+```text
+You are a senior dashboard frontend engineer.
+
+Build usage and analytics pages.
+
+Routes:
+- /dashboard/usage
+- /dashboard/analytics
+
+Backend:
+- GET /api/v1/usage/summary
+- GET /api/v1/usage/timeline
+- GET /api/v1/analytics/dashboard
+
+Design:
+- Apple-style metric cards
+- large clean numbers
+- muted captions
+- Recharts charts
+- cards radius 8px
+- section headings 40px where appropriate, smaller dashboard headings inside app
+- blue accents only where meaningful
+- no rainbow dashboards
+
+Implement:
+- usage summary cards
+- messages in/out
+- AI calls
+- token usage
+- active conversations
+- date range filter
+- daily timeline chart
+- workspace metrics
+```
+
+---
+
+# 16. Billing
+
+```text
+You are a senior SaaS frontend engineer.
+
+Build billing UI.
+
+Route:
+/dashboard/billing
+
+Backend:
+- GET /api/v1/billing/subscription
+- POST /api/v1/billing/checkout
+
+Design:
+- Apple-style pricing cards
+- clean plan comparison
+- blue pill upgrade CTA
+- current plan badge
+- muted limits display
+- billing warning states
+
+Implement:
+- current plan card
+- subscription status
+- usage limits
+- plan cards
+- checkout button
+- payment issue warning
+- backend-stub fallback
+```
+
+---
+
+# 17. Platform Admin
+
+```text
+You are a senior internal tools frontend engineer.
+
+Build Zentrik platform admin UI.
+
+Routes:
+- /admin
+- /admin/users
+- /admin/users/[id]
+- /admin/workspaces
+- /admin/workspaces/[id]
+- /admin/system-flags
+- /admin/audit-log
+
+Backend:
+- GET /api/v1/admin/users
+- GET /api/v1/admin/users/{id}
+- PATCH /api/v1/admin/users/{id}/ban
+- PATCH /api/v1/admin/users/{id}/unban
+- PATCH /api/v1/admin/users/{id}/promote-platform-admin
+- PATCH /api/v1/admin/users/{id}/demote-platform-admin
+- GET /api/v1/admin/workspaces
+- GET /api/v1/admin/workspaces/{id}
+- PATCH /api/v1/admin/workspaces/{id}/suspend
+- PATCH /api/v1/admin/workspaces/{id}/activate
+- GET /api/v1/admin/metrics
+- GET /api/v1/admin/usage
+- GET /api/v1/admin/system-flags
+- PATCH /api/v1/admin/system-flags/{key}
+- GET /api/v1/admin/audit-log
+
+Design:
+- serious internal console
+- same Zentrik design system
+- dense but readable tables
+- clear destructive confirmations
+- system flags as clean control cards
+- admin danger actions separated
+
+Rules:
+- only show admin nav to platform admins
+- protect routes
+- super-admin-only controls hidden for normal platform admins
+```
+
+---
+
+# 18. Settings + API Keys + Webhooks
+
+```text
+You are a senior SaaS frontend engineer.
+
+Build settings UI.
+
+Routes:
+- /dashboard/settings/profile
+- /dashboard/settings/workspace
+- /dashboard/settings/team
+- /dashboard/settings/api-keys
+- /dashboard/settings/webhooks
+- /dashboard/settings/security
+
+Backend:
+- workspace endpoints
+- member endpoints
+- POST /api/v1/api-keys
+- GET /api/v1/api-keys
+- DELETE /api/v1/api-keys/{id}
+- webhook subscription endpoints if available
+
+Design:
+- Apple-style settings panels
+- section labels
+- cards
+- clean forms
+- pill CTAs
+- danger zone separated
+- API key shown once in secure modal
+
+Implement:
+- profile form
+- workspace form
+- team page
+- API key create/list/revoke
+- webhook subscriptions
+- security placeholder
+```
+
+---
+
+# 19. Production Polish
+
+```text
+You are a senior frontend quality engineer.
+
+Polish Zentrik Web for production.
+
+Apply the uploaded Apple-inspired design system everywhere.
+
+Implement:
+- global loading states
+- skeletons
+- empty states
+- error boundaries
+- 404 page
+- unauthorized page
+- forbidden page
+- maintenance mode page
+- dirty form warnings
+- confirmation dialogs
+- toast messages
+- keyboard accessibility
+- responsive layouts
+- metadata titles
+- environment validation
+- dark/light mode toggle
+
+Design consistency:
+- Inter font everywhere
+- no random colors outside token system
+- Apple blue only for key actions
+- cards 8px radius
+- pills 980px radius
+- filter controls 11px radius
+- glass nav where appropriate
+- no generic SaaS gradient spam
+```
+
+---
+
+# 20. Testing + Deployment
+
+```text
+You are a senior frontend QA and DevOps engineer.
+
+Add testing and deployment readiness for Zentrik Web.
+
+Implement:
+- unit tests for helpers
+- API client tests
+- auth flow tests
+- protected route tests
+- workspace selection tests
+- onboarding tests
+- inbox rendering tests
+- admin guard tests
+- Playwright e2e tests
+
+E2E flows:
+1. register/login
+2. create organization
+3. create workspace
+4. onboarding mocked
+5. create agent
+6. add knowledge
+7. view inbox mocked
+8. platform admin accesses admin
+9. non-admin blocked from admin
+10. dark/light theme visual sanity
+
+Add:
+- .env.example
+- Dockerfile
+- GitHub Actions CI
+- README
+- deployment checklist
+
+Commands must pass:
+- npm run lint
+- npm run test
+- npm run build
+```
+
+---
+
+Don’t let Claude or Codex “improve” the design into some random purple SaaS template. Lock the design tokens first, then build pages.
