@@ -31,7 +31,8 @@ export function WorkspaceSwitcher() {
 
   const workspaceIdMatch = pathname.match(/\/workspaces\/([^/]+)/);
   const activeWorkspaceId = workspaceIdMatch?.[1];
-  const activeWorkspace = workspaces?.find((ws) => ws.id === activeWorkspaceId);
+  const activeWorkspace =
+    workspaces?.find((ws) => ws.id === activeWorkspaceId) ?? workspaces?.[0];
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {

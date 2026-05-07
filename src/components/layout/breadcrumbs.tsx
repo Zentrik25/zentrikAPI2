@@ -1,25 +1,40 @@
 "use client";
 
+import { useWorkspaces } from "@/features/workspaces/hooks/use-workspaces";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function humanise(segment: string): string {
+  return segment.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function Breadcrumbs() {
   const pathname = usePathname();
+  const { data: workspaces } = useWorkspaces();
   const segments = pathname.split("/").filter(Boolean);
 
   if (segments.length === 0) return null;
 
   const crumbs = segments.map((segment, index) => {
     const href = "/" + segments.slice(0, index + 1).join("/");
-    const label = segment
-      .replace(/-/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
     const isFirst = index === 0;
     const isLast = index === segments.length - 1;
 
-    return { href, label: isFirst ? "Dashboard" : label, isLast };
+    let label: string;
+    if (isFirst) {
+      label = "Dashboard";
+    } else if (UUID_RE.test(segment)) {
+      const workspace = workspaces?.find((ws) => ws.id === segment);
+      label = workspace?.name ?? humanise(segments[index - 1] ?? segment);
+    } else {
+      label = humanise(segment);
+    }
+
+    return { href, label, isLast };
   });
 
   return (

@@ -40,3 +40,13 @@ export interface User {
   name?: string | null;
   role?: UserRole;
 }
+
+export interface UserFull {
+  id: string;
+  email: string;
+  full_name: string;
+  email_verified: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}

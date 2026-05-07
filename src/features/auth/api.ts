@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api/client";
 import type { AuthTokens } from "@/lib/api/types";
-import type { LoginInput, RegisterInput, User } from "./types";
+import type { LoginInput, RegisterInput, User, UserFull } from "./types";
 
 export const authApi = {
   register: (input: RegisterInput) =>
@@ -23,4 +23,16 @@ export const authApi = {
 
   forgotPassword: (email: string) =>
     apiClient.post<void>("/api/v1/auth/forgot-password", { email }, { auth: false }),
+
+  updateProfile: (input: {
+    full_name?: string;
+    email?: string;
+    current_password?: string;
+    new_password?: string;
+  }) => apiClient.patch<{ user: UserFull }>("/api/v1/auth/me", input),
+
+  deleteAccount: (currentPassword: string) =>
+    apiClient.delete<void>("/api/v1/auth/account", {
+      body: { current_password: currentPassword },
+    }),
 };
