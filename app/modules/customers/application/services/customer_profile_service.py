@@ -14,7 +14,10 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.customers.domain.entities import CustomerIntent, CustomerProfile
+from app.modules.customers.domain.workspace_lookup import WorkspaceLookup
 from app.modules.customers.infrastructure.repository import SqlCustomerProfileRepository
+from app.modules.customers.infrastructure.workspace_lookup import SqlWorkspaceLookup
+from app.shared.kernel.exceptions import ForbiddenException, NotFoundException
 from app.shared.kernel.logging import get_logger
 
 logger = get_logger(__name__)
@@ -92,8 +95,90 @@ class CustomerProfileService:
     - The AI never mutates profiles — only this service writes.
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        workspaces: WorkspaceLookup | None = None,
+    ) -> None:
         self._repo = SqlCustomerProfileRepository(session)
+        self._workspaces: WorkspaceLookup = (
+            workspaces if workspaces is not None else SqlWorkspaceLookup(session)
+        )
+
+    # ── Authorization ────────────────────────────────────────────
+
+    async def _authorize_owner(
+        self,
+        *,
+        workspace_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+    ) -> None:
+        workspace = await self._workspaces.find(workspace_id)
+        if workspace is None:
+            raise NotFoundException("Workspace not found")
+        if workspace.owner_user_id != actor_user_id:
+            raise ForbiddenException(
+                "Only the workspace owner can access contacts"
+            )
+
+    # ── API use-cases ────────────────────────────────────────────
+
+    async def list_profiles(
+        self,
+        *,
+        workspace_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[CustomerProfile], int]:
+        await self._authorize_owner(
+            workspace_id=workspace_id, actor_user_id=actor_user_id
+        )
+        profiles = await self._repo.list_for_tenant(
+            workspace_id, limit=limit, offset=offset
+        )
+        total = await self._repo.count_for_tenant(workspace_id)
+        return profiles, total
+
+    async def get_profile(
+        self,
+        *,
+        workspace_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        customer_id: uuid.UUID,
+    ) -> CustomerProfile:
+        await self._authorize_owner(
+            workspace_id=workspace_id, actor_user_id=actor_user_id
+        )
+        profile = await self._repo.find_by_id(customer_id)
+        if profile is None or profile.tenant_id != workspace_id:
+            raise NotFoundException("Customer not found")
+        return profile
+
+    async def update_profile(
+        self,
+        *,
+        workspace_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        customer_id: uuid.UUID,
+        display_name: str | None = None,
+        notes_summary: str | None = None,
+        preferred_language: str | None = None,
+    ) -> CustomerProfile:
+        profile = await self.get_profile(
+            workspace_id=workspace_id,
+            actor_user_id=actor_user_id,
+            customer_id=customer_id,
+        )
+        if display_name is not None:
+            profile.display_name = display_name
+        if notes_summary is not None:
+            profile.notes_summary = notes_summary
+        if preferred_language is not None:
+            profile.preferred_language = preferred_language
+        return await self._repo.upsert(profile)
+
+    # ── Internal helpers ─────────────────────────────────────────
 
     async def get_or_create(
         self, *, tenant_id: uuid.UUID, phone: str

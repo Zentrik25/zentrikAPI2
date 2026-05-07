@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -122,6 +122,14 @@ class SqlCustomerProfileRepository:
             .offset(offset)
         )
         return [_to_profile(m) for m in result.scalars().all()]
+
+    async def count_for_tenant(self, tenant_id: uuid.UUID) -> int:
+        result = await self._session.execute(
+            select(func.count(CustomerProfileModel.id)).where(
+                CustomerProfileModel.tenant_id == tenant_id
+            )
+        )
+        return result.scalar_one()
 
 
 class SqlConversationSummaryRepository:
