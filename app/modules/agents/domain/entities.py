@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, time
 from enum import StrEnum
 
+_PREVIEW_MAX = 120
+
 
 class LLMProvider(StrEnum):
     OPENAI = "openai"
@@ -39,6 +41,7 @@ class Agent:
     status: AgentStatus = AgentStatus.ACTIVE
     is_default: bool = True
 
+    business_name: str | None = None
     tone: str | None = None
     business_description: str | None = None
     fallback_message: str = (
@@ -75,3 +78,24 @@ class Agent:
 
     def disable(self) -> None:
         self.status = AgentStatus.DISABLED
+
+
+@dataclass
+class GuardrailLog:
+    """Immutable audit record of a single guardrail evaluation."""
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    action: str
+    flags: list[str] = field(default_factory=list)
+    reason: str | None = None
+    agent_id: uuid.UUID | None = None
+    conversation_id: uuid.UUID | None = None
+    inbound_wamid: str | None = None
+    customer_message_preview: str | None = None
+    created_at: datetime | None = None
+
+    @staticmethod
+    def make_preview(text: str) -> str:
+        """Return a safe, length-capped preview of a customer message."""
+        return text[:_PREVIEW_MAX] if text else ""

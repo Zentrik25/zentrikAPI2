@@ -25,6 +25,10 @@ class CreateWorkspaceHandler:
         self._workspaces = workspace_repo
 
     async def handle(self, cmd: CreateWorkspaceCommand) -> Workspace:
+        existing = await self._workspaces.list_owned_by(cmd.owner_user_id)
+        if existing:
+            raise ConflictException("Each account is limited to one workspace")
+
         name = cmd.name.strip()
         try:
             validate_name(name)

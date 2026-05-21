@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.agents.domain.entities import AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.policies import (
+    BUSINESS_NAME_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
     KEYWORDS_MAX_COUNT,
     MAX_TOKENS_MAX,
@@ -29,7 +30,14 @@ class CreateAgentRequest(BaseModel):
         ...,
         min_length=NAME_MIN_LENGTH,
         max_length=NAME_MAX_LENGTH,
-        examples=["Acme Support Bot"],
+        examples=["Molly"],
+        description="The AI agent's persona name (e.g. Molly, Max).",
+    )
+    business_name: str | None = Field(
+        default=None,
+        max_length=BUSINESS_NAME_MAX_LENGTH,
+        examples=["Acme Corp"],
+        description="Your company or brand name. Shown to customers in agent responses.",
     )
     tone: str | None = Field(default=None, max_length=TONE_MAX_LENGTH)
     business_description: str | None = Field(
@@ -64,6 +72,9 @@ class CreateAgentRequest(BaseModel):
 class UpdateAgentRequest(BaseModel):
     name: str | None = Field(
         default=None, min_length=NAME_MIN_LENGTH, max_length=NAME_MAX_LENGTH
+    )
+    business_name: str | None = Field(
+        default=None, max_length=BUSINESS_NAME_MAX_LENGTH
     )
     status: AgentStatus | None = Field(default=None)
     tone: str | None = Field(default=None, max_length=TONE_MAX_LENGTH)
@@ -104,6 +115,7 @@ class AgentResponse(BaseModel):
     id: uuid.UUID
     workspace_id: uuid.UUID = Field(..., validation_alias="tenant_id")
     name: str
+    business_name: str | None
     status: AgentStatus
     is_default: bool
     tone: str | None
@@ -128,3 +140,70 @@ class AgentResponse(BaseModel):
 
 class AgentListResponse(BaseModel):
     items: list[AgentResponse]
+
+
+# ── Guardrail rules schemas ───────────────────────────────────────────────
+
+class GuardrailRulesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    agent_id: uuid.UUID = Field(..., validation_alias="id")
+    blocked_topics: list[str]
+    allowed_topics: list[str]
+    escalation_keywords: list[str]
+    fallback_message: str
+    handoff_message: str
+
+
+class UpdateGuardrailRulesRequest(BaseModel):
+    blocked_topics: list[str] = Field(default_factory=list, max_length=TOPICS_MAX_COUNT)
+    allowed_topics: list[str] = Field(default_factory=list, max_length=TOPICS_MAX_COUNT)
+    escalation_keywords: list[str] = Field(default_factory=list, max_length=KEYWORDS_MAX_COUNT)
+    fallback_message: str | None = Field(default=None, max_length=MESSAGE_MAX_LENGTH)
+    handoff_message: str | None = Field(default=None, max_length=MESSAGE_MAX_LENGTH)
+
+
+class PatchTopicsRequest(BaseModel):
+    add_blocked: list[str] = Field(default_factory=list)
+    remove_blocked: list[str] = Field(default_factory=list)
+    add_allowed: list[str] = Field(default_factory=list)
+    remove_allowed: list[str] = Field(default_factory=list)
+
+
+class PatchKeywordsRequest(BaseModel):
+    add: list[str] = Field(default_factory=list)
+    remove: list[str] = Field(default_factory=list)
+
+
+# ── Guardrail test (dry-run) schemas ─────────────────────────────────────
+
+class GuardrailTestRequest(BaseModel):
+    customer_message: str = Field(..., min_length=1, max_length=4096)
+    ai_reply: str = Field(..., min_length=1, max_length=4096)
+
+
+class GuardrailTestResponse(BaseModel):
+    action: str
+    flags: list[str]
+    reason: str | None
+    checks_passed: bool
+
+
+# ── Guardrail log schemas ─────────────────────────────────────────────────
+
+class GuardrailLogResponse(BaseModel):
+    id: uuid.UUID
+    agent_id: uuid.UUID | None
+    conversation_id: uuid.UUID | None
+    action: str
+    flags: list[str]
+    reason: str | None
+    customer_message_preview: str | None
+    created_at: datetime | None
+
+
+class GuardrailLogListResponse(BaseModel):
+    items: list[GuardrailLogResponse]
+    total: int
+    page: int
+    page_size: int

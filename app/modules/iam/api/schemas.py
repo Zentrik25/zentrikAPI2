@@ -56,6 +56,9 @@ class UpdateProfileRequest(BaseModel):
     email: EmailStr | None = Field(default=None)
     current_password: str | None = Field(default=None, min_length=1, max_length=128)
     new_password: str | None = Field(default=None, min_length=8, max_length=128)
+    phone_number: str | None = Field(default=None, max_length=50)
+    whatsapp_number: str | None = Field(default=None, max_length=50)
+    bio: str | None = Field(default=None, max_length=500)
 
 
 class DeleteAccountRequest(BaseModel):
@@ -73,6 +76,10 @@ class UserResponse(BaseModel):
     full_name: str
     email_verified: bool
     is_active: bool
+    phone_number: str | None = None
+    whatsapp_number: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
     created_at: datetime
     updated_at: datetime
 

@@ -18,12 +18,14 @@ from app.modules.channels.whatsapp.domain.repository import (
     WhatsAppMessageRepository,
 )
 from app.modules.channels.whatsapp.domain.workspace_lookup import WorkspaceLookup
+from app.shared.kernel.config import settings
 from app.shared.kernel.exceptions import (
     AppException,
     ForbiddenException,
     NotFoundException,
     ValidationException,
 )
+from app.shared.kernel.security import decrypt_token
 from app.shared.kernel.messaging_events import (
     ChannelMessageEventSink,
     NullChannelMessageEventSink,
@@ -77,9 +79,15 @@ class SendTextMessageHandler:
             )
         if not config.is_active():
             raise ValidationException("WhatsApp configuration is disabled")
-        if not config.access_token_encrypted:
+        access_token = settings.meta_system_user_token or (
+            decrypt_token(config.access_token_encrypted)
+            if config.access_token_encrypted
+            else None
+        )
+        if not access_token:
             raise ValidationException(
-                "WhatsApp access token missing for workspace"
+                "WhatsApp access token missing: set META_SYSTEM_USER_TOKEN in .env "
+                "or complete onboarding to store a per-workspace token"
             )
         if not config.phone_number_id:
             raise ValidationException(
@@ -111,7 +119,7 @@ class SendTextMessageHandler:
 
         try:
             result = await self._gateway.send_text(
-                access_token=config.access_token_encrypted,
+                access_token=access_token,
                 phone_number_id=config.phone_number_id,
                 to_phone=cmd.to_phone,
                 body=cmd.body,

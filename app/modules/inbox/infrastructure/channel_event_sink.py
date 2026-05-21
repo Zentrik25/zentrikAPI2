@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.customers.infrastructure.repository import SqlCustomerProfileRepository
 from app.modules.inbox.application.commands.record_message import (
     RecordInboundCommand,
     RecordMessageHandler,
@@ -46,6 +47,34 @@ def _coerce_status(value: str) -> MessageStatus:
         return MessageStatus.RECEIVED
 
 
+async def _upsert_contact_name(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    phone: str,
+    name: str,
+) -> None:
+    """Set display_name on a customer profile if it is not already set.
+
+    Creates the profile row if it does not exist yet (first inbound message
+    may arrive before any other service has had a chance to create it).
+    """
+    from app.modules.customers.domain.entities import CustomerProfile
+
+    repo = SqlCustomerProfileRepository(session)
+    profile = await repo.find_by_phone(tenant_id, phone)
+    if profile is None:
+        profile = CustomerProfile(
+            id=uuid.uuid4(),
+            tenant_id=tenant_id,
+            phone=phone,
+            display_name=name,
+        )
+        await repo.upsert(profile)
+    elif profile.display_name is None:
+        profile.display_name = name
+        await repo.upsert(profile)
+
+
 class SqlInboxChannelEventSink:
     """Adapter that turns generic channel events into inbox writes.
 
@@ -71,6 +100,7 @@ class SqlInboxChannelEventSink:
         text_body: str | None,
         message_type: str,
         raw_payload: dict[str, Any],
+        contact_name: str | None = None,
     ) -> None:
         try:
             await self._recorder.record_inbound(
@@ -92,6 +122,18 @@ class SqlInboxChannelEventSink:
                 channel=channel,
                 channel_message_id=channel_message_id,
             )
+
+        if contact_name:
+            try:
+                await _upsert_contact_name(
+                    self._session, tenant_id, customer_phone, contact_name
+                )
+            except Exception:
+                logger.exception(
+                    "inbox_channel_event_contact_name_failed",
+                    tenant_id=str(tenant_id),
+                    channel_message_id=channel_message_id,
+                )
 
     async def on_channel_outbound(
         self,

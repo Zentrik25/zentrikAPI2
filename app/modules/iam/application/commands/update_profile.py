@@ -25,6 +25,9 @@ class UpdateProfileCommand:
     email: str | None = None
     current_password: str | None = None
     new_password: str | None = None
+    phone_number: str | None = None
+    whatsapp_number: str | None = None
+    bio: str | None = None
 
 
 class UpdateProfileHandler:
@@ -43,7 +46,11 @@ class UpdateProfileHandler:
         if user is None or not user.is_active:
             raise ValidationException("User not found")
 
-        sensitive_change = cmd.email is not None or cmd.new_password is not None
+        email_changing = (
+            cmd.email is not None
+            and normalize_email(cmd.email) != user.email
+        )
+        sensitive_change = email_changing or cmd.new_password is not None
 
         if sensitive_change:
             if not cmd.current_password:
@@ -53,8 +60,8 @@ class UpdateProfileHandler:
             if not self._hasher.verify(cmd.current_password, user.password_hash):
                 raise UnauthorizedException("Current password is incorrect")
 
-        if cmd.email is not None:
-            email = normalize_email(cmd.email)
+        if email_changing:
+            email = normalize_email(cmd.email)  # type: ignore[arg-type]
             try:
                 validate_email_format(email)
             except ValueError as exc:
@@ -75,11 +82,17 @@ class UpdateProfileHandler:
             password_hash = None
 
         full_name = cmd.full_name.strip() if cmd.full_name is not None else None
+        phone_number = cmd.phone_number.strip() if cmd.phone_number is not None else None
+        whatsapp_number = cmd.whatsapp_number.strip() if cmd.whatsapp_number is not None else None
+        bio = cmd.bio.strip() if cmd.bio is not None else None
 
         user.update_profile(
             full_name=full_name,
             email=email,
             password_hash=password_hash,
+            phone_number=phone_number,
+            whatsapp_number=whatsapp_number,
+            bio=bio,
         )
 
         updated = await self._user_repo.update(user)

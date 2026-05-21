@@ -15,6 +15,7 @@ class CustomerProfileResponse(BaseModel):
     workspace_id: uuid.UUID = Field(..., validation_alias="tenant_id")
     phone: str
     display_name: str | None
+    avatar_url: str | None = None
     preferred_language: str
     notes_summary: str | None
     last_intent: CustomerIntent

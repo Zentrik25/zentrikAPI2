@@ -20,6 +20,10 @@ class User:
     banned_reason: str | None = None
     failed_login_attempts: int = 0
     locked_until: datetime | None = None
+    phone_number: str | None = None
+    whatsapp_number: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -70,6 +74,10 @@ class User:
         full_name: str | None = None,
         email: str | None = None,
         password_hash: str | None = None,
+        phone_number: str | None = None,
+        whatsapp_number: str | None = None,
+        bio: str | None = None,
+        avatar_url: str | None = None,
     ) -> None:
         if full_name is not None:
             self.full_name = full_name
@@ -77,6 +85,14 @@ class User:
             self.email = email
         if password_hash is not None:
             self.password_hash = password_hash
+        if phone_number is not None:
+            self.phone_number = phone_number
+        if whatsapp_number is not None:
+            self.whatsapp_number = whatsapp_number
+        if bio is not None:
+            self.bio = bio
+        if avatar_url is not None:
+            self.avatar_url = avatar_url
 
     def mark_deleted(self) -> None:
         self.deactivate()

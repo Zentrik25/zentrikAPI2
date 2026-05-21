@@ -34,6 +34,10 @@ class UserModel(Base, TimestampMixin):
     locked_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
+    phone_number: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
+    whatsapp_number: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
+    bio: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True, default=None)
 
 
 class RefreshTokenModel(Base, TimestampMixin):

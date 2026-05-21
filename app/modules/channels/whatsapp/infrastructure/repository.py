@@ -97,6 +97,33 @@ class SqlWhatsAppConfigRepository:
         await self._session.refresh(model)
         return _to_config(model)
 
+    async def upsert(self, config: WhatsAppConfig) -> WhatsAppConfig:
+        """Insert or update the config row for a workspace (unique per tenant_id)."""
+        existing = await self.find_by_workspace(config.tenant_id)
+        if existing is None:
+            return await self.save(config)
+
+        await self._session.execute(
+            update(WhatsAppConfigModel)
+            .where(WhatsAppConfigModel.tenant_id == config.tenant_id)
+            .values(
+                waba_id=config.waba_id,
+                phone_number_id=config.phone_number_id,
+                display_phone_number=config.display_phone_number,
+                business_id=config.business_id,
+                access_token_encrypted=config.access_token_encrypted,
+                status=config.status.value,
+            )
+        )
+        await self._session.flush()
+
+        result = await self._session.execute(
+            select(WhatsAppConfigModel).where(
+                WhatsAppConfigModel.tenant_id == config.tenant_id
+            )
+        )
+        return _to_config(result.scalar_one())
+
 
 class SqlWhatsAppMessageRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -152,9 +179,9 @@ class SqlWhatsAppMessageRepository:
         )
         self._session.add(model)
         try:
-            await self._session.flush()
+            async with self._session.begin_nested():
+                await self._session.flush()
         except IntegrityError:
-            await self._session.rollback()
             return None
         await self._session.refresh(model)
         return _to_message(model)

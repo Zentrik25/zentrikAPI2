@@ -19,7 +19,7 @@ class VerifyEmailHandler:
 
     async def handle(self, cmd: VerifyEmailCommand) -> None:
         try:
-            claims = decode_token(cmd.token)
+            claims = decode_token(cmd.token, expected_type="email_verify")
         except UnauthorizedException:
             raise UnauthorizedException("Invalid or expired verification token")
 

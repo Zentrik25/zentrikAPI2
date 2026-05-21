@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import uuid
 from datetime import time
 
-from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.agents.domain.entities import AgentStatus, LLMProvider, ResponseStyle
-from app.shared.db.base import Base, TenantMixin, TimestampMixin
+from app.shared.db.base import Base, TenantMixin, TimestampMixin, _utcnow
 
 
 class AgentModel(Base, TimestampMixin, TenantMixin):
@@ -25,6 +26,7 @@ class AgentModel(Base, TimestampMixin, TenantMixin):
     )
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    business_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     status: Mapped[str] = mapped_column(
         String(32),
         default=AgentStatus.ACTIVE.value,
@@ -73,3 +75,28 @@ class AgentModel(Base, TimestampMixin, TenantMixin):
     auto_reply_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )
+
+
+class GuardrailLogModel(Base, TenantMixin):
+    """Immutable audit record written after every guardrail evaluation.
+
+    No updated_at — rows are never modified after insert.
+    agent_id and conversation_id are stored as plain UUIDs (no FK) so that
+    logs survive agent/conversation deletion.
+    """
+
+    __tablename__ = "guardrail_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    created_at: Mapped[object] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False, index=True
+    )
+
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    inbound_wamid: Mapped[str | None] = mapped_column(String(256), nullable=True)
+
+    action: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    flags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    customer_message_preview: Mapped[str | None] = mapped_column(String(200), nullable=True)

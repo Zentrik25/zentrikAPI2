@@ -31,6 +31,7 @@ class ChannelMessageEventSink(Protocol):
         text_body: str | None,
         message_type: str,
         raw_payload: dict[str, Any],
+        contact_name: str | None = None,
     ) -> None: ...
 
     async def on_channel_outbound(

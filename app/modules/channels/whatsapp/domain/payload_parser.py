@@ -18,6 +18,7 @@ class ParsedInboundMessage:
     text_body: str | None
     timestamp: str | None
     raw: dict[str, Any]
+    contact_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,8 +75,9 @@ def parse_inbound_payload(payload: dict[str, Any]) -> ParsedWebhook:
             metadata = _safe_dict(value.get("metadata"))
             phone_number_id = str(metadata.get("phone_number_id") or "")
 
+            contacts_map = _build_contacts_map(value.get("contacts"))
             for raw_msg in _safe_list(value.get("messages")):
-                parsed = _parse_message(raw_msg, phone_number_id)
+                parsed = _parse_message(raw_msg, phone_number_id, contacts_map)
                 if isinstance(parsed, ParsedInboundMessage):
                     result.messages.append(parsed)
                 elif parsed is not None:
@@ -91,8 +93,19 @@ def parse_inbound_payload(payload: dict[str, Any]) -> ParsedWebhook:
     return result
 
 
+def _build_contacts_map(contacts: object) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for contact in _safe_list(contacts):
+        c = _safe_dict(contact)
+        wa_id = c.get("wa_id")
+        name = _safe_dict(c.get("profile")).get("name")
+        if isinstance(wa_id, str) and isinstance(name, str) and name.strip():
+            result[wa_id] = name.strip()
+    return result
+
+
 def _parse_message(
-    raw: object, phone_number_id: str
+    raw: object, phone_number_id: str, contacts_map: dict[str, str] | None = None
 ) -> ParsedInboundMessage | str | None:
     if not isinstance(raw, dict):
         return "message entry is not a dict"
@@ -116,6 +129,8 @@ def _parse_message(
     timestamp = raw.get("timestamp")
     timestamp_str = timestamp if isinstance(timestamp, str) else None
 
+    contact_name = (contacts_map or {}).get(from_phone)
+
     return ParsedInboundMessage(
         wamid=wamid,
         from_phone=from_phone,
@@ -124,6 +139,7 @@ def _parse_message(
         text_body=text_body,
         timestamp=timestamp_str,
         raw=raw,
+        contact_name=contact_name,
     )
 
 

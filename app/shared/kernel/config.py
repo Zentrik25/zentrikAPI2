@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     # -- Meta / WhatsApp (optional at bootstrap) --
     meta_app_id: str | None = Field(default=None, alias="META_APP_ID")
     meta_app_secret: str | None = Field(default=None, alias="META_APP_SECRET")
+    meta_system_user_token: str | None = Field(default=None, alias="META_SYSTEM_USER_TOKEN")
     whatsapp_config_id: str | None = Field(default=None, alias="WHATSAPP_CONFIG_ID")
     whatsapp_webhook_verify_token: str | None = Field(
         default=None, alias="WHATSAPP_WEBHOOK_VERIFY_TOKEN"
@@ -110,9 +111,11 @@ class Settings(BaseSettings):
         default=None, alias="WHATSAPP_TOKEN_ENCRYPTION_KEY"
     )
 
-    # -- OpenAI (optional at bootstrap) --
+    # -- LLM providers (optional at bootstrap) --
     openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
     openai_org_id: str | None = Field(default=None, alias="OPENAI_ORG_ID")
+    anthropic_api_key: str | None = Field(default=None, alias="ANTHROPIC_API_KEY")
+    deepseek_api_key: str | None = Field(default=None, alias="DEEPSEEK_API_KEY")
 
     # -- Email (optional at bootstrap) --
     smtp_host: str | None = Field(default=None, alias="SMTP_HOST")
@@ -125,6 +128,19 @@ class Settings(BaseSettings):
     stripe_secret_key: str | None = Field(default=None, alias="STRIPE_SECRET_KEY")
     stripe_webhook_secret: str | None = Field(
         default=None, alias="STRIPE_WEBHOOK_SECRET"
+    )
+
+    # -- Paynow Zimbabwe --
+    paynow_integration_id: str | None = Field(default=None, alias="PAYNOW_INTEGRATION_ID")
+    paynow_integration_key: str | None = Field(default=None, alias="PAYNOW_INTEGRATION_KEY")
+    paynow_merchant_email: str | None = Field(default=None, alias="PAYNOW_MERCHANT_EMAIL")
+    paynow_return_url: str = Field(
+        default="http://localhost:3000/billing/return",
+        alias="PAYNOW_RETURN_URL",
+    )
+    paynow_result_url: str = Field(
+        default="http://localhost:8000/api/v1/billing/webhook",
+        alias="PAYNOW_RESULT_URL",
     )
 
     @property

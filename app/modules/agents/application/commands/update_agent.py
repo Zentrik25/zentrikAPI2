@@ -7,6 +7,7 @@ from typing import Any
 
 from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.policies import (
+    BUSINESS_NAME_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
     MESSAGE_MAX_LENGTH,
     MODEL_MAX_LENGTH,
@@ -47,6 +48,7 @@ class UpdateAgentCommand:
     agent_id: uuid.UUID
     tenant_id: uuid.UUID
     name: str | None = None
+    business_name: str | None = UNSET
     status: AgentStatus | None = None
     tone: str | None = UNSET
     business_description: str | None = UNSET
@@ -88,6 +90,11 @@ class UpdateAgentHandler:
 
         if cmd.provider is not None:
             agent.provider = cmd.provider
+
+        if not isinstance(cmd.business_name, _Unset):
+            agent.business_name = _normalize_optional(
+                cmd.business_name, BUSINESS_NAME_MAX_LENGTH, "Business name"
+            )
 
         if not isinstance(cmd.tone, _Unset):
             agent.tone = _normalize_optional(cmd.tone, TONE_MAX_LENGTH, "Tone")

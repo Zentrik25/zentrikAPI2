@@ -31,7 +31,7 @@ class TokenService:
 
     @staticmethod
     def decode_verification_token(token: str) -> uuid.UUID:
-        claims = decode_token(token)
+        claims = decode_token(token, expected_type="email_verify")
         if claims.get("type") != "email_verify":
             raise UnauthorizedException("Invalid token type")
         return uuid.UUID(claims["sub"])
@@ -45,7 +45,7 @@ class TokenService:
 
     @staticmethod
     def decode_password_reset_token(token: str) -> uuid.UUID:
-        claims = decode_token(token)
+        claims = decode_token(token, expected_type="password_reset")
         if claims.get("type") != "password_reset":
             raise UnauthorizedException("Invalid token type")
         return uuid.UUID(claims["sub"])
@@ -105,7 +105,7 @@ class TokenService:
         self, raw_refresh: str, caller_user_id: uuid.UUID | None = None
     ) -> None:
         """Revoke a specific refresh token without issuing a new pair."""
-        claims = decode_token(raw_refresh)
+        claims = decode_token(raw_refresh, expected_type="refresh")
         if claims.get("type") != "refresh":
             raise UnauthorizedException("Token type mismatch")
         if caller_user_id is not None and uuid.UUID(claims["sub"]) != caller_user_id:
@@ -122,7 +122,7 @@ class TokenService:
         rotation chain is reused (already revoked), the entire family is
         revoked -- detecting token theft on first reuse rather than second.
         """
-        claims = decode_token(raw_refresh)
+        claims = decode_token(raw_refresh, expected_type="refresh")
 
         if claims.get("type") != "refresh":
             raise UnauthorizedException("Token type mismatch")

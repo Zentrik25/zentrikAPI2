@@ -30,6 +30,9 @@ class ConversationResponse(BaseModel):
     assigned_user_id: uuid.UUID | None
     created_at: datetime | None
     updated_at: datetime | None
+    # Enriched from customer_profiles — not on the domain entity
+    customer_name: str | None = None
+    customer_avatar_url: str | None = None
 
 
 class MessageResponse(BaseModel):

@@ -39,7 +39,7 @@ class ResetPasswordHandler:
             raise ValidationException(str(exc)) from exc
 
         try:
-            claims = decode_token(cmd.token)
+            claims = decode_token(cmd.token, expected_type="password_reset")
         except UnauthorizedException:
             raise UnauthorizedException("Invalid or expired reset token")
 

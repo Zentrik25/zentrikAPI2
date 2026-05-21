@@ -23,6 +23,7 @@ def _to_profile(model: CustomerProfileModel) -> CustomerProfile:
         tenant_id=model.tenant_id,
         phone=model.phone,
         display_name=model.display_name,
+        avatar_url=model.avatar_url,
         preferred_language=model.preferred_language,
         notes_summary=model.notes_summary,
         last_intent=CustomerIntent(model.last_intent),
@@ -80,6 +81,7 @@ class SqlCustomerProfileRepository:
             tenant_id=profile.tenant_id,
             phone=profile.phone,
             display_name=profile.display_name,
+            avatar_url=profile.avatar_url,
             preferred_language=profile.preferred_language,
             notes_summary=profile.notes_summary,
             last_intent=profile.last_intent.value,
@@ -90,6 +92,7 @@ class SqlCustomerProfileRepository:
             index_elements=["tenant_id", "phone"],
             set_={
                 "display_name": profile.display_name,
+                "avatar_url": profile.avatar_url,
                 "preferred_language": profile.preferred_language,
                 "notes_summary": profile.notes_summary,
                 "last_intent": profile.last_intent.value,

@@ -119,9 +119,11 @@ class PromptBuilder:
         rules_tpl = self._loader.load("rules")
 
         # ── Build sections ──────────────────────────────────────────
-        business_name = sanitize_prompt_input(agent.name, max_length=200)
+        business_name = sanitize_prompt_input(
+            agent.business_name or "this business", max_length=200
+        )
         business_description = sanitize_prompt_input(
-            agent.business_description or f"{agent.name} is an AI assistant.",
+            agent.business_description or f"An AI assistant for {business_name}.",
             max_length=500,
         )
 
@@ -143,12 +145,28 @@ class PromptBuilder:
             working_hours=working_hours,
             escalation_keywords=sanitize_prompt_input(escalation, max_length=500),
             fallback_message=sanitize_prompt_input(agent.fallback_message, max_length=500),
-            current_time=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            current_datetime_with_timezone=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         )
 
         rules_body = rules_tpl.render(
             business_name=business_name,
-            taboo_topic="",
+            business_description=business_description,
+            services="Refer to the business knowledge section for available services.",
+            allowed_topics=sanitize_prompt_input(allowed, max_length=500),
+            blocked_topics=sanitize_prompt_input(blocked, max_length=200),
+            allowed_actions="Answer questions, provide information, assist with bookings or orders as described in the business knowledge.",
+            blocked_actions="Share personal data of other customers, make promises not backed by business knowledge, discuss topics outside the allowed scope.",
+            refund_policy="Follow the business's standard refund policy. If unknown, escalate to a human agent.",
+            cancellation_policy="Follow the business's standard cancellation policy. If unknown, escalate to a human agent.",
+            booking_policy="Follow the business's standard booking policy. If unknown, escalate to a human agent.",
+            payment_policy="Follow the business's standard payment policy. If unknown, escalate to a human agent.",
+            delivery_policy="Follow the business's standard delivery policy. If unknown, escalate to a human agent.",
+            compliance_rules="Comply with all applicable laws and regulations. Do not share PII or sensitive data.",
+            escalation_process="Transfer the conversation to a human agent and notify the team.",
+            escalation_keywords=sanitize_prompt_input(escalation, max_length=500),
+            tone=sanitize_prompt_input(agent.tone or "friendly and helpful", max_length=200),
+            response_style=agent.response_style.value,
+            fallback_message=sanitize_prompt_input(agent.fallback_message, max_length=500),
         )
 
         # ── Knowledge section ───────────────────────────────────────

@@ -89,22 +89,51 @@ class SqlKnowledgeRepository:
     async def get_relevant(
         self, tenant_id: uuid.UUID, query: str, *, limit: int = 5
     ) -> list[KnowledgeEntry]:
-        safe = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{safe}%"
-        stmt = (
-            select(KnowledgeEntryModel)
-            .where(
-                KnowledgeEntryModel.tenant_id == tenant_id,
-                KnowledgeEntryModel.status == KnowledgeStatus.ACTIVE.value,
-                or_(
-                    KnowledgeEntryModel.title.ilike(pattern, escape="\\"),
-                    KnowledgeEntryModel.content.ilike(pattern, escape="\\"),
-                ),
+        # Split into individual keywords so "I need advertising" matches
+        # entries that contain "advertising" rather than the full phrase.
+        def _esc(w: str) -> str:
+            return w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        def _all_active() -> list:
+            return (
+                select(KnowledgeEntryModel)
+                .where(
+                    KnowledgeEntryModel.tenant_id == tenant_id,
+                    KnowledgeEntryModel.status == KnowledgeStatus.ACTIVE.value,
+                )
+                .order_by(KnowledgeEntryModel.updated_at.desc())
+                .limit(limit)
             )
-            .order_by(KnowledgeEntryModel.updated_at.desc())
-            .limit(limit)
-        )
-        result = await self._session.execute(stmt)
+
+        keywords = [w.strip(".,!?;:\"'") for w in query.split() if len(w.strip(".,!?;:\"'")) > 2]
+
+        if keywords:
+            conditions = [
+                or_(
+                    KnowledgeEntryModel.title.ilike(f"%{_esc(kw)}%", escape="\\"),
+                    KnowledgeEntryModel.content.ilike(f"%{_esc(kw)}%", escape="\\"),
+                )
+                for kw in keywords
+            ]
+            stmt = (
+                select(KnowledgeEntryModel)
+                .where(
+                    KnowledgeEntryModel.tenant_id == tenant_id,
+                    KnowledgeEntryModel.status == KnowledgeStatus.ACTIVE.value,
+                    or_(*conditions),
+                )
+                .order_by(KnowledgeEntryModel.updated_at.desc())
+                .limit(limit)
+            )
+            result = await self._session.execute(stmt)
+            entries = [_to_entity(m) for m in result.scalars().all()]
+            if entries:
+                return entries
+
+        # Fallback: greeting / short message / no keyword matched any entry.
+        # Return all active knowledge so the AI has context and the guardrail
+        # has a corpus to verify any price or policy claims against.
+        result = await self._session.execute(_all_active())
         return [_to_entity(m) for m in result.scalars().all()]
 
     async def save(self, entry: KnowledgeEntry) -> KnowledgeEntry:

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import os
 import uuid
 
 import redis.asyncio as aioredis
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Request, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.iam.api.schemas import (
@@ -30,6 +31,11 @@ from app.shared.api.errors import forbidden
 from app.shared.api.rate_limit import rate_limit
 from app.shared.api.responses import success_response
 from app.shared.cache.token_blacklist import add_to_blacklist, is_blacklisted
+from app.shared.kernel.exceptions import ValidationException
+
+_ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+_MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
+_AVATARS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "static", "uploads", "avatars")
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -50,6 +56,16 @@ async def register(
         password=body.password,
         full_name=body.full_name,
     )
+
+    # Auto-assign Free plan on registration (best-effort; non-blocking on error)
+    try:
+        from app.modules.billing.application.services.paynow_service import PaynowBillingService
+        billing = PaynowBillingService(db)
+        await billing.initialize_free_subscription(user.id)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("Could not auto-assign free plan for user %s", user.id)
+
     return success_response(
         message="Registration successful",
         data={"user": UserResponse.model_validate(user)},
@@ -159,9 +175,47 @@ async def update_profile(
         email=body.email,
         current_password=body.current_password,
         new_password=body.new_password,
+        phone_number=body.phone_number,
+        whatsapp_number=body.whatsapp_number,
+        bio=body.bio,
     )
     return success_response(
         message="Profile updated",
+        data={"user": UserResponse.model_validate(user)},
+    )
+
+
+@router.post("/me/avatar")
+async def upload_avatar(
+    request: Request,
+    file: UploadFile = File(...),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+):
+    if file.content_type not in _ALLOWED_IMAGE_TYPES:
+        raise ValidationException("Only JPEG, PNG, WebP and GIF images are allowed")
+
+    contents = await file.read()
+    if len(contents) > _MAX_AVATAR_BYTES:
+        raise ValidationException("Avatar must be smaller than 5 MB")
+
+    ext = (file.filename or "avatar").rsplit(".", 1)[-1].lower()
+    if ext not in {"jpg", "jpeg", "png", "webp", "gif"}:
+        ext = "jpg"
+
+    os.makedirs(_AVATARS_DIR, exist_ok=True)
+    filename = f"{user_id}.{ext}"
+    dest = os.path.join(_AVATARS_DIR, filename)
+    with open(dest, "wb") as f:
+        f.write(contents)
+
+    base = str(request.base_url).rstrip("/")
+    avatar_url = f"{base}/static/uploads/avatars/{filename}"
+
+    svc = AuthAppService(db)
+    user = await svc.update_avatar(user_id=user_id, avatar_url=avatar_url)
+    return success_response(
+        message="Avatar updated",
         data={"user": UserResponse.model_validate(user)},
     )
 

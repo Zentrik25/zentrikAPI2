@@ -48,7 +48,8 @@ class AuthAppService:
     together with the provided database session."""
 
     def __init__(self, session: AsyncSession) -> None:
-        user_repo = SqlUserRepository(session)
+        self._user_repo = SqlUserRepository(session)
+        user_repo = self._user_repo
         refresh_repo = SqlRefreshTokenRepository(session)
         reset_repo = SqlPasswordResetRepository(session)
         hasher = PasswordHasher()
@@ -105,6 +106,9 @@ class AuthAppService:
         email: str | None = None,
         current_password: str | None = None,
         new_password: str | None = None,
+        phone_number: str | None = None,
+        whatsapp_number: str | None = None,
+        bio: str | None = None,
     ) -> User:
         cmd = UpdateProfileCommand(
             user_id=user_id,
@@ -112,8 +116,16 @@ class AuthAppService:
             email=email,
             current_password=current_password,
             new_password=new_password,
+            phone_number=phone_number,
+            whatsapp_number=whatsapp_number,
+            bio=bio,
         )
         return await self._update_profile_handler.handle(cmd)
+
+    async def update_avatar(self, user_id: uuid.UUID, avatar_url: str) -> User:
+        user = await self._get_user_query.execute(user_id)
+        user.update_profile(avatar_url=avatar_url)
+        return await self._user_repo.update(user)
 
     async def get_current_user(self, user_id: uuid.UUID) -> User:
         return await self._get_user_query.execute(user_id)

@@ -4,6 +4,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.modules.admin.api.router import router as admin_router
 from app.modules.analytics.api.router import router as analytics_router
+from app.modules.billing.api.paynow_router import paynow_router
 from app.modules.customers.api.router import router as customers_router
 from app.modules.agents.api.router import router as agents_router
 from app.modules.channels.whatsapp.api.router import router as whatsapp_router
@@ -34,4 +35,5 @@ def register_routes(app: FastAPI) -> None:
     api_v1_router.include_router(knowledge_router)
     api_v1_router.include_router(admin_router)
     api_v1_router.include_router(analytics_router)
+    api_v1_router.include_router(paynow_router)
     app.include_router(api_v1_router)

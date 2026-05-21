@@ -30,6 +30,7 @@ class CustomerProfile:
     tenant_id: uuid.UUID
     phone: str
     display_name: str | None = None
+    avatar_url: str | None = None
     preferred_language: str = "en"
     notes_summary: str | None = None
     last_intent: CustomerIntent = CustomerIntent.UNKNOWN

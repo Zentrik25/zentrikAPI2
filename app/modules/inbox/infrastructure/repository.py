@@ -126,18 +126,16 @@ class SqlConversationRepository:
         )
         self._session.add(model)
         try:
-            await self._session.flush()
+            async with self._session.begin_nested():
+                await self._session.flush()
         except IntegrityError:
             # Another concurrent webhook beat us to it; re-fetch.
-            await self._session.rollback()
             again = await self.find_by_customer(
                 tenant_id=tenant_id,
                 channel=channel,
                 customer_phone=customer_phone,
             )
             if again is None:
-                # Should be impossible — unique constraint just rejected
-                # us, then the row vanished. Surface clearly.
                 raise
             return again
 
@@ -279,9 +277,9 @@ class SqlMessageRepository:
         )
         self._session.add(model)
         try:
-            await self._session.flush()
+            async with self._session.begin_nested():
+                await self._session.flush()
         except IntegrityError:
-            await self._session.rollback()
             return None
         await self._session.refresh(model)
         return _to_message(model)

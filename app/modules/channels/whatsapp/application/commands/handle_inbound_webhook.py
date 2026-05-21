@@ -79,6 +79,7 @@ class HandleInboundWebhookHandler:
                         text_body=saved.text_body,
                         message_type=saved.message_type.value,
                         raw_payload=saved.raw_payload,
+                        contact_name=inbound.contact_name,
                     )
 
         for status in parsed.statuses:

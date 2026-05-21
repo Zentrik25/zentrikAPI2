@@ -9,6 +9,7 @@ before this runs.
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -28,7 +29,8 @@ from app.modules.agents.application.services.guardrail_engine import (
 from app.modules.agents.application.services.memory_builder import MemoryBuilder
 from app.modules.agents.application.services.prompt_builder import PromptBuilder
 from app.modules.agents.domain.entities import Agent
-from app.modules.agents.infrastructure.repository import SqlAgentRepository
+from app.modules.agents.domain.entities import GuardrailLog
+from app.modules.agents.infrastructure.repository import SqlAgentRepository, SqlGuardrailLogRepository
 from app.modules.inbox.domain.entities import ConversationChannel, ConversationStatus
 from app.modules.inbox.infrastructure.repository import (
     SqlConversationRepository,
@@ -124,6 +126,7 @@ class AutoReplyPipeline:
         self._knowledge = SqlKnowledgeRepository(session)
         self._conversations = SqlConversationRepository(session)
         self._messages = SqlMessageRepository(session)
+        self._guardrail_logs = SqlGuardrailLogRepository(session)
         self._prompt_builder = PromptBuilder()
         self._guardrail = GuardrailEngine()
         self._escalation = EscalationEngine()
@@ -210,34 +213,45 @@ class AutoReplyPipeline:
 
         # ── Step 7: Generate AI reply ───────────────────────────────
         ai_reply_text, usage = await self._call_llm(agent, assembled)
-        if ai_reply_text is None:
-            # LLM unavailable — fallback.
-            return PipelineResult.fallback(
-                text=agent.fallback_message,
-                reason="LLM unavailable or returned empty response",
+        if ai_reply_text:
+            ai_reply_text = _normalize_reply_formatting(ai_reply_text)
+
+        # ── Steps 8-10: Guardrails / escalation (skipped when LLM failed) ──
+        final = None
+        if ai_reply_text is not None:
+            guardrail_ctx = GuardrailContext(
+                agent=agent,
+                customer_message=inbound_text,
+                ai_reply=ai_reply_text,
+                knowledge_entries=knowledge,
+            )
+            guard_result = await self._guardrail.check(guardrail_ctx)
+
+            final = self._escalation.evaluate(
+                customer_message=inbound_text,
+                guardrail_result=guard_result,
+                agent_fallback_message=agent.fallback_message,
+                agent_handoff_message=agent.handoff_message,
             )
 
-        # ── Step 8: Apply guardrails ─────────────────────────────────
-        guardrail_ctx = GuardrailContext(
+            outbound_text = final.final_reply
+            if outbound_text is None:
+                return PipelineResult.skipped("Guardrail produced no reply (ignore)")
+        else:
+            # LLM unavailable — send the configured fallback message.
+            outbound_text = agent.fallback_message
+
+        # ── Step 10b: Persist guardrail log (best-effort) ───────────
+        await self._persist_guardrail_log(
+            tenant_id=tenant_id,
             agent=agent,
-            customer_message=inbound_text,
-            ai_reply=ai_reply_text,
-            knowledge_entries=knowledge,
+            conversation_id=conv.id,
+            inbound_text=inbound_text,
+            result=final if final is not None else None,
+            action=final.action.value if final is not None else "fallback",
+            flags=final.flags if final is not None else [],
+            reason=final.reason if final is not None else "LLM unavailable",
         )
-        guard_result = await self._guardrail.check(guardrail_ctx)
-
-        # ── Step 9: Apply escalation engine ─────────────────────────
-        final = self._escalation.evaluate(
-            customer_message=inbound_text,
-            guardrail_result=guard_result,
-            agent_fallback_message=agent.fallback_message,
-            agent_handoff_message=agent.handoff_message,
-        )
-
-        # ── Step 10: Determine final reply ──────────────────────────
-        outbound_text = final.final_reply
-        if outbound_text is None:
-            return PipelineResult.skipped("Guardrail produced no reply (ignore)")
 
         # ── Step 11: Send outbound WhatsApp message ─────────────────
         wamid: str | None = None
@@ -274,7 +288,7 @@ class AutoReplyPipeline:
         await self._messages.save_idempotent(out_msg)
 
         # ── Step 13: Update conversation ────────────────────────────
-        new_status = _map_action_to_status(final.action)
+        new_status = _map_action_to_status(final.action) if final is not None else None
         from datetime import datetime, timezone
         await self._conversations.update_last_message(
             tenant_id=tenant_id,
@@ -289,7 +303,7 @@ class AutoReplyPipeline:
                 conversation_id=conv.id,
                 status=new_status,
             )
-        if final.action == GuardrailAction.HANDOFF:
+        if final is not None and final.action == GuardrailAction.HANDOFF:
             await self._conversations.set_bot_paused(
                 tenant_id=tenant_id,
                 conversation_id=conv.id,
@@ -300,6 +314,11 @@ class AutoReplyPipeline:
         # Future: insert a row into usage_records table.
 
         # ── Build result ────────────────────────────────────────────
+        if final is None:
+            return PipelineResult.fallback(
+                text=outbound_text,
+                reason="LLM unavailable or returned empty response",
+            )
         if final.action == GuardrailAction.SEND_REPLY:
             return PipelineResult.sent(outbound_text, wamid, usage=usage)
         if final.action == GuardrailAction.FALLBACK:
@@ -308,15 +327,56 @@ class AutoReplyPipeline:
             return PipelineResult.handoff(outbound_text, final.reason, flags=final.flags)
         return PipelineResult.skipped(final.reason)
 
+    # ── Guardrail log helper ─────────────────────────────────────────
+
+    async def _persist_guardrail_log(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        agent: Agent,
+        conversation_id: uuid.UUID,
+        inbound_text: str,
+        result: object,
+        action: str,
+        flags: list[str],
+        reason: str | None,
+    ) -> None:
+        try:
+            log = GuardrailLog(
+                id=uuid.uuid4(),
+                tenant_id=tenant_id,
+                agent_id=agent.id,
+                conversation_id=conversation_id,
+                action=action,
+                flags=flags,
+                reason=reason,
+                customer_message_preview=GuardrailLog.make_preview(inbound_text),
+            )
+            await self._guardrail_logs.save(log)
+        except Exception:
+            logger.warning(
+                "auto_reply_guardrail_log_failed",
+                tenant_id=str(tenant_id),
+                agent_id=str(agent.id),
+            )
+
     # ── LLM helper ──────────────────────────────────────────────────
 
     async def _call_llm(
         self, agent: Agent, assembled
     ) -> tuple[str | None, TokenUsage | None]:
         """Call the LLM. Returns (text, usage) or (None, None) on failure."""
-        if self._llm is None:
-            logger.warning("auto_reply_no_llm_client", agent_id=str(agent.id))
-            return None, None
+        llm = self._llm
+        if llm is None:
+            try:
+                llm = get_llm_client(agent.provider.value)
+            except Exception:
+                logger.warning(
+                    "auto_reply_no_llm_client",
+                    agent_id=str(agent.id),
+                    provider=agent.provider.value,
+                )
+                return None, None
 
         request = LLMRequest(
             system=assembled.system,
@@ -327,7 +387,7 @@ class AutoReplyPipeline:
         )
 
         try:
-            response = await self._llm.complete(request)
+            response = await llm.complete(request)
         except Exception:
             logger.exception(
                 "auto_reply_llm_call_failed",
@@ -349,6 +409,28 @@ class AutoReplyPipeline:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
+
+
+_DOUBLE_ASTERISK = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
+
+_FILLER_OPENER = re.compile(
+    r"^(?:"
+    r"great|perfect|absolutely|of course|sure|no problem|happy to help|"
+    r"thanks for (?:checking|reaching out|contacting us)|certainly|wonderful|"
+    r"awesome|got it|noted|sounds good|of course"
+    r")[!.,]?\s*",
+    re.IGNORECASE,
+)
+
+
+def _normalize_reply_formatting(text: str) -> str:
+    """Replace **bold** with *bold* and strip leading filler affirmations."""
+    text = _DOUBLE_ASTERISK.sub(r"*\1*", text)
+    text = _FILLER_OPENER.sub("", text).lstrip()
+    # Capitalise first letter after stripping.
+    if text:
+        text = text[0].upper() + text[1:]
+    return text
 
 
 def _map_action_to_status(action: GuardrailAction) -> ConversationStatus | None:

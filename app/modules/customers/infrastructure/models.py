@@ -32,6 +32,7 @@ class CustomerProfileModel(Base, TimestampMixin, TenantMixin):
     last_intent: Mapped[str] = mapped_column(
         String(32), default="unknown", server_default="unknown", nullable=False
     )
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     escalation_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import delete as sql_delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
-from app.modules.agents.infrastructure.models import AgentModel
+from app.modules.agents.domain.entities import Agent, AgentStatus, GuardrailLog, LLMProvider, ResponseStyle
+from app.modules.agents.infrastructure.models import AgentModel, GuardrailLogModel
 
 
 def _to_entity(model: AgentModel) -> Agent:
@@ -14,6 +15,7 @@ def _to_entity(model: AgentModel) -> Agent:
         id=model.id,
         tenant_id=model.tenant_id,
         name=model.name,
+        business_name=model.business_name,
         status=AgentStatus(model.status),
         is_default=model.is_default,
         tone=model.tone,
@@ -78,6 +80,7 @@ class SqlAgentRepository:
             id=agent.id,
             tenant_id=agent.tenant_id,
             name=agent.name,
+            business_name=agent.business_name,
             status=agent.status.value,
             is_default=agent.is_default,
             tone=agent.tone,
@@ -108,6 +111,7 @@ class SqlAgentRepository:
             .where(AgentModel.id == agent.id)
             .values(
                 name=agent.name,
+                business_name=agent.business_name,
                 status=agent.status.value,
                 is_default=agent.is_default,
                 tone=agent.tone,
@@ -140,3 +144,116 @@ class SqlAgentRepository:
             sql_delete(AgentModel).where(AgentModel.id == agent_id)
         )
         await self._session.flush()
+
+
+def _log_to_entity(model: GuardrailLogModel) -> GuardrailLog:
+    return GuardrailLog(
+        id=model.id,
+        tenant_id=model.tenant_id,
+        action=model.action,
+        flags=list(model.flags or []),
+        reason=model.reason,
+        agent_id=model.agent_id,
+        conversation_id=model.conversation_id,
+        inbound_wamid=model.inbound_wamid,
+        customer_message_preview=model.customer_message_preview,
+        created_at=model.created_at,
+    )
+
+
+class SqlGuardrailLogRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def save(self, log: GuardrailLog) -> GuardrailLog:
+        model = GuardrailLogModel(
+            id=log.id,
+            tenant_id=log.tenant_id,
+            agent_id=log.agent_id,
+            conversation_id=log.conversation_id,
+            inbound_wamid=log.inbound_wamid,
+            action=log.action,
+            flags=list(log.flags),
+            reason=log.reason,
+            customer_message_preview=log.customer_message_preview,
+        )
+        self._session.add(model)
+        await self._session.flush()
+        await self._session.refresh(model)
+        return _log_to_entity(model)
+
+    async def list_for_agent(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        agent_id: uuid.UUID,
+        action_filter: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[GuardrailLog]:
+        q = (
+            select(GuardrailLogModel)
+            .where(
+                GuardrailLogModel.tenant_id == tenant_id,
+                GuardrailLogModel.agent_id == agent_id,
+            )
+            .order_by(GuardrailLogModel.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if action_filter:
+            q = q.where(GuardrailLogModel.action == action_filter)
+        result = await self._session.execute(q)
+        return [_log_to_entity(m) for m in result.scalars().all()]
+
+    async def list_for_tenant(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        action_filter: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[GuardrailLog]:
+        q = (
+            select(GuardrailLogModel)
+            .where(GuardrailLogModel.tenant_id == tenant_id)
+            .order_by(GuardrailLogModel.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if action_filter:
+            q = q.where(GuardrailLogModel.action == action_filter)
+        result = await self._session.execute(q)
+        return [_log_to_entity(m) for m in result.scalars().all()]
+
+    async def count_for_agent(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        agent_id: uuid.UUID,
+        action_filter: str | None = None,
+    ) -> int:
+        from sqlalchemy import func
+        q = select(func.count()).select_from(GuardrailLogModel).where(
+            GuardrailLogModel.tenant_id == tenant_id,
+            GuardrailLogModel.agent_id == agent_id,
+        )
+        if action_filter:
+            q = q.where(GuardrailLogModel.action == action_filter)
+        result = await self._session.execute(q)
+        return result.scalar_one()
+
+    async def count_for_tenant(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        action_filter: str | None = None,
+    ) -> int:
+        from sqlalchemy import func
+        q = select(func.count()).select_from(GuardrailLogModel).where(
+            GuardrailLogModel.tenant_id == tenant_id,
+        )
+        if action_filter:
+            q = q.where(GuardrailLogModel.action == action_filter)
+        result = await self._session.execute(q)
+        return result.scalar_one()

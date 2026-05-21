@@ -11,7 +11,7 @@ from app.shared.kernel.security import decode_token, hash_token
 async def add_to_blacklist(redis: aioredis.Redis, token: str) -> None:
     """Blacklist an access token in Redis with TTL = remaining validity."""
     try:
-        claims = decode_token(token)
+        claims = decode_token(token, expected_type="access")
         exp = claims.get("exp", 0)
         ttl = max(0, int(exp - time.time()))
     except (UnauthorizedException, Exception):

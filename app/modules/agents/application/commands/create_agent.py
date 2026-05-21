@@ -6,6 +6,7 @@ from datetime import time
 
 from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.policies import (
+    BUSINESS_NAME_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
     MESSAGE_MAX_LENGTH,
     MODEL_MAX_LENGTH,
@@ -25,6 +26,7 @@ from app.shared.kernel.exceptions import ConflictException, ValidationException
 class CreateAgentCommand:
     tenant_id: uuid.UUID
     name: str
+    business_name: str | None = None
     tone: str | None = None
     business_description: str | None = None
     fallback_message: str | None = None
@@ -63,6 +65,9 @@ class CreateAgentHandler:
         except ValueError as exc:
             raise ValidationException(str(exc)) from exc
 
+        business_name = _validate_optional_string(
+            cmd.business_name, BUSINESS_NAME_MAX_LENGTH, "Business name"
+        )
         tone = _validate_optional_string(cmd.tone, TONE_MAX_LENGTH, "Tone")
         description = _validate_optional_string(
             cmd.business_description, DESCRIPTION_MAX_LENGTH, "Business description"
@@ -108,6 +113,7 @@ class CreateAgentHandler:
             id=uuid.uuid4(),
             tenant_id=cmd.tenant_id,
             name=name,
+            business_name=business_name,
             status=AgentStatus.ACTIVE,
             is_default=True,
             tone=tone,

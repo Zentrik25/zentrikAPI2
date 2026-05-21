@@ -30,6 +30,10 @@ def _to_user(model: UserModel) -> User:
         banned_reason=model.banned_reason,
         failed_login_attempts=model.failed_login_attempts,
         locked_until=model.locked_until,
+        phone_number=model.phone_number,
+        whatsapp_number=model.whatsapp_number,
+        bio=model.bio,
+        avatar_url=model.avatar_url,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -99,6 +103,10 @@ class SqlUserRepository:
             "banned_reason": user.banned_reason,
             "failed_login_attempts": user.failed_login_attempts,
             "locked_until": user.locked_until,
+            "phone_number": user.phone_number,
+            "whatsapp_number": user.whatsapp_number,
+            "bio": user.bio,
+            "avatar_url": user.avatar_url,
         }
         await self._session.execute(
             update(UserModel).where(UserModel.id == user.id).values(**values)
