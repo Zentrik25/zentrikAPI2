@@ -47,6 +47,10 @@ export interface UserFull {
   full_name: string;
   email_verified: boolean;
   is_active: boolean;
+  phone_number: string | null;
+  whatsapp_number: string | null;
+  bio: string | null;
+  avatar_url: string | null;
   created_at: string;
   updated_at: string;
 }

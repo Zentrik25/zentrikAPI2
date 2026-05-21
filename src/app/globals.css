@@ -12,6 +12,8 @@
   --apple-blue: #0071e3;
   --link-blue: #0066cc;
   --link-blue-dark: #2997ff;
+  --zentrik-indigo: #6366f1;
+  --zentrik-indigo-muted: rgba(99, 102, 241, 0.10);
   --gray-80: rgba(0, 0, 0, 0.8);
   --gray-48: rgba(0, 0, 0, 0.48);
   --button-active: #ededf2;
@@ -34,7 +36,7 @@
   --card-foreground: var(--black);
   --popover: var(--surface-elevated);
   --popover-foreground: var(--black);
-  --primary: var(--apple-blue);
+  --primary: var(--zentrik-indigo);
   --primary-foreground: var(--white);
   --secondary: var(--light-gray);
   --secondary-foreground: var(--black);
@@ -46,7 +48,7 @@
   --destructive-foreground: var(--white);
   --border: rgba(0, 0, 0, 0.12);
   --input: rgba(0, 0, 0, 0.16);
-  --ring: var(--apple-blue);
+  --ring: var(--zentrik-indigo);
   --radius: 8px;
   --radius-card: 8px;
   --radius-control: 8px;
@@ -87,6 +89,8 @@
   --apple-blue: #2997ff;
   --link-blue: #2997ff;
   --link-blue-dark: #2997ff;
+  --zentrik-indigo: #818cf8;
+  --zentrik-indigo-muted: rgba(129, 140, 248, 0.12);
   --gray-80: rgba(255, 255, 255, 0.8);
   --gray-48: rgba(255, 255, 255, 0.48);
   --button-active: #333336;
@@ -109,7 +113,7 @@
   --card-foreground: var(--black);
   --popover: #252527;
   --popover-foreground: var(--black);
-  --primary: var(--apple-blue);
+  --primary: var(--zentrik-indigo);
   --primary-foreground: var(--pure-black);
   --secondary: var(--light-gray);
   --secondary-foreground: var(--black);
@@ -121,7 +125,7 @@
   --destructive-foreground: var(--pure-black);
   --border: rgba(255, 255, 255, 0.10);
   --input: rgba(255, 255, 255, 0.14);
-  --ring: var(--apple-blue);
+  --ring: var(--zentrik-indigo);
   --chart-1: #2997ff;
   --chart-2: #30d158;
   --chart-3: #ffd60a;
@@ -137,6 +141,8 @@
   --color-apple-blue: var(--apple-blue);
   --color-link-blue: var(--link-blue);
   --color-link-blue-dark: var(--link-blue-dark);
+  --color-zentrik-indigo: var(--zentrik-indigo);
+  --color-zentrik-indigo-muted: var(--zentrik-indigo-muted);
   --color-gray-80: var(--gray-80);
   --color-gray-48: var(--gray-48);
   --color-button-active: var(--button-active);
@@ -341,20 +347,11 @@
   }
 
   .section-label {
-    color: var(--apple-text-muted);
+    color: var(--muted-foreground);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 8px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .section-label-dark {
-    color: rgba(255, 255, 255, 0.48);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
   }
 
@@ -407,7 +404,7 @@
   }
 
   .button-primary {
-    @apply bg-primary text-primary-foreground hover:bg-link-blue active:bg-link-blue;
+    @apply bg-primary text-primary-foreground hover:brightness-95 active:brightness-90;
   }
 
   .button-secondary {
@@ -464,7 +461,7 @@
 
   .section-kicker {
     margin-bottom: 12px;
-    color: rgba(0, 0, 0, 0.46);
+    color: var(--muted-foreground);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0;

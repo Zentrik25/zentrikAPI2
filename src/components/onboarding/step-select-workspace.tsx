@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaces } from "@/features/workspaces/hooks/use-workspaces";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building2, ChevronRight, Loader2, Plus } from "lucide-react";
+import { Building2, ChevronRight, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -36,36 +36,37 @@ interface Props {
 export function StepSelectWorkspace({ onComplete }: Props) {
   const { data: workspaces = [], isLoading } = useWorkspaces();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
 
-  if (isLoading) {
+  // Auto-advance when the account already has its one workspace.
+  useEffect(() => {
+    if (!isLoading && workspaces.length === 1) {
+      onComplete(workspaces[0].id, workspaces[0].name);
+    }
+  }, [isLoading, workspaces, onComplete]);
+
+  if (isLoading || workspaces.length === 1) {
     return (
       <div className="dashboard-panel p-6 max-w-lg space-y-3">
         <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-16 w-full" />
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-10 w-full" />
       </div>
     );
   }
 
-  // First workspace is pre-selected by default
-  const effectiveSelected = selectedId ?? workspaces[0]?.id ?? null;
-
-  if (creating || workspaces.length === 0) {
-    return (
-      <CreateForm
-        onComplete={onComplete}
-        onCancel={workspaces.length > 0 ? () => setCreating(false) : null}
-      />
-    );
+  if (workspaces.length === 0) {
+    return <CreateForm onComplete={onComplete} />;
   }
+
+  // Fallback: multiple workspaces (shouldn't happen with the new limit, but
+  // handles legacy data gracefully).
+  const effectiveSelected = selectedId ?? workspaces[0].id;
 
   return (
     <div className="dashboard-panel p-6 max-w-lg">
-      <h2 className="type-tile-heading mb-1">Select a workspace</h2>
+      <h2 className="type-tile-heading mb-1">Your workspace</h2>
       <p className="type-caption text-muted-foreground mb-5">
-        Choose which workspace to connect WhatsApp to, or create a new one.
+        Select the workspace to use for this setup.
       </p>
 
       <div className="space-y-2 mb-6">
@@ -92,40 +93,22 @@ export function StepSelectWorkspace({ onComplete }: Props) {
         ))}
       </div>
 
-      <div className="flex flex-col gap-3">
-        <Button
-          size="pill"
-          className="w-full"
-          disabled={!effectiveSelected}
-          onClick={() => {
-            const ws = workspaces.find((w) => w.id === effectiveSelected);
-            if (ws) onComplete(ws.id, ws.name);
-          }}
-        >
-          Continue
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="pill"
-          className="w-full"
-          onClick={() => setCreating(true)}
-        >
-          <Plus className="h-4 w-4" />
-          Create a new workspace
-        </Button>
-      </div>
+      <Button
+        size="pill"
+        className="w-full"
+        disabled={!effectiveSelected}
+        onClick={() => {
+          const ws = workspaces.find((w) => w.id === effectiveSelected);
+          if (ws) onComplete(ws.id, ws.name);
+        }}
+      >
+        Continue
+      </Button>
     </div>
   );
 }
 
-function CreateForm({
-  onComplete,
-  onCancel,
-}: {
-  onComplete: (id: string, name: string) => void;
-  onCancel: (() => void) | null;
-}) {
+function CreateForm({ onComplete }: { onComplete: (id: string, name: string) => void }) {
   const {
     register,
     handleSubmit,
@@ -194,29 +177,16 @@ function CreateForm({
           )}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <Button type="submit" size="pill" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Creating...
-              </>
-            ) : (
-              "Create Workspace"
-            )}
-          </Button>
-          {onCancel && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="pill"
-              className="w-full"
-              onClick={onCancel}
-            >
-              Back to selection
-            </Button>
+        <Button type="submit" size="pill" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Creating...
+            </>
+          ) : (
+            "Create Workspace"
           )}
-        </div>
+        </Button>
       </form>
     </div>
   );

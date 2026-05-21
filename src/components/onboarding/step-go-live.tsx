@@ -40,7 +40,7 @@ export function StepGoLive({ workspaceId, workspaceName, summary, onComplete }: 
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ status: "ACTIVE" }),
+        body: JSON.stringify({ status: "active" }),
       });
 
       if (!res.ok) {

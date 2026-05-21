@@ -15,7 +15,10 @@ export const authApi = {
       input,
     ),
 
-  logout: () => apiClient.post<void>("/api/v1/auth/logout"),
+  logout: () => {
+    const refreshToken = apiClient.getAuthTokens()?.refreshToken;
+    return apiClient.post<void>("/api/v1/auth/logout", refreshToken ? { refresh_token: refreshToken } : {});
+  },
 
   getMe: () => apiClient.get<{ user: User }>("/api/v1/auth/me"),
 
@@ -29,7 +32,16 @@ export const authApi = {
     email?: string;
     current_password?: string;
     new_password?: string;
+    phone_number?: string | null;
+    whatsapp_number?: string | null;
+    bio?: string | null;
   }) => apiClient.patch<{ user: UserFull }>("/api/v1/auth/me", input),
+
+  uploadAvatar: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<{ user: UserFull }>("/api/v1/auth/me/avatar", form);
+  },
 
   deleteAccount: (currentPassword: string) =>
     apiClient.delete<void>("/api/v1/auth/account", {

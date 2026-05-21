@@ -19,7 +19,7 @@ export default function WorkspacesPage() {
       <PageHeader
         title="Workspaces"
         description="Manage your workspaces and their settings."
-        actions={<CreateWorkspaceDialog />}
+        actions={!isLoading && workspaces && workspaces.length === 0 ? <CreateWorkspaceDialog /> : undefined}
       />
 
       {isLoading && (

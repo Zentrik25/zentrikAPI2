@@ -17,10 +17,10 @@ import { StatusBanner } from "@/components/dashboard/status-banner";
 import { QuickActionCard } from "@/components/dashboard/quick-action-card";
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
-  open: "bg-[#6366f1]/10 text-[#6366f1]",
+  open: "bg-primary/10 text-primary",
   bot_active: "bg-[#34c759]/10 text-[#34c759]",
   needs_human: "bg-amber-100 text-amber-600",
-  closed: "bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.4)]",
+  closed: "bg-accent text-muted-foreground",
 };
 
 function StatusPill({ status }: { status: ConversationStatus }) {
@@ -93,7 +93,7 @@ export default function DashboardPage() {
             {isLoading ? (
               <Skeleton className="mt-2 h-8 w-20" />
             ) : (
-              <p className="mt-2 text-[28px] font-semibold text-[#1d1d1f] leading-none">{kpi.value}</p>
+              <p className="mt-2 text-[28px] font-semibold text-foreground leading-none">{kpi.value}</p>
             )}
             {kpi.sub && <p className="mt-1 text-[12px] text-muted-foreground">{kpi.sub}</p>}
           </div>
@@ -102,26 +102,30 @@ export default function DashboardPage() {
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="dashboard-panel">
-          <div className="p-5 border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-[#1d1d1f]">Recent conversations</p>
-            <Link href="/dashboard/inbox" className="text-[13px] text-[#6366f1] hover:underline">View all</Link>
+          <div className="p-5 border-b border-border flex items-center justify-between">
+            <p className="text-[15px] font-semibold text-foreground">Recent conversations</p>
+            <Link href="/dashboard/inbox" className="text-[13px] text-primary hover:underline">View all</Link>
           </div>
           {isLoading
             ? Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="px-5 py-3.5 border-b border-[rgba(0,0,0,0.04)]">
+                <div key={i} className="px-5 py-3.5 border-b border-border/50">
                   <Skeleton className="h-12 w-full" />
                 </div>
               ))
             : recentConvs.length === 0
             ? <div className="p-8 text-center"><p className="text-[13px] text-muted-foreground">No conversations yet</p></div>
             : recentConvs.map((conv) => (
-                <Link key={conv.id} href="/dashboard/inbox" className="flex items-center gap-3 px-5 py-3.5 border-b border-[rgba(0,0,0,0.04)] hover:bg-[rgba(0,0,0,0.02)] transition-colors last:border-0">
-                  <div className="h-9 w-9 rounded-full bg-[#6366f1]/10 flex items-center justify-center shrink-0">
-                    <span className="text-[13px] font-semibold text-[#6366f1]">{conv.customer_phone.slice(-2)}</span>
+                <Link
+                  key={conv.id}
+                  href="/dashboard/inbox"
+                  className="flex items-center gap-3 px-5 py-3.5 border-b border-border/50 hover:bg-accent/50 transition-colors last:border-0"
+                >
+                  <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <span className="text-[13px] font-semibold text-primary">{conv.customer_phone.slice(-2)}</span>
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-medium text-[#1d1d1f] truncate">{conv.customer_phone}</p>
+                      <p className="text-[13px] font-medium text-foreground truncate">{conv.customer_phone}</p>
                       <StatusPill status={conv.status} />
                     </div>
                     <p className="text-[12px] text-muted-foreground truncate mt-0.5">{conv.last_message_preview ?? "No messages yet"}</p>
@@ -132,30 +136,30 @@ export default function DashboardPage() {
         </div>
 
         <div className="dashboard-panel">
-          <div className="p-5 border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-[#1d1d1f]">Agents</p>
-            <Link href="/dashboard/agents" className="text-[13px] text-[#6366f1] hover:underline">Manage</Link>
+          <div className="p-5 border-b border-border flex items-center justify-between">
+            <p className="text-[15px] font-semibold text-foreground">Agents</p>
+            <Link href="/dashboard/agents" className="text-[13px] text-primary hover:underline">Manage</Link>
           </div>
           {isLoading
             ? Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="px-5 py-3.5 border-b border-[rgba(0,0,0,0.04)]">
+                <div key={i} className="px-5 py-3.5 border-b border-border/50">
                   <Skeleton className="h-10 w-full" />
                 </div>
               ))
             : agents.length === 0
             ? <p className="p-8 text-center text-[13px] text-muted-foreground">No agents configured</p>
             : agents.map((agent) => (
-                <div key={agent.id} className="flex items-center gap-3 px-5 py-3.5 border-b border-[rgba(0,0,0,0.04)] last:border-0">
-                  <span className={cn("h-2 w-2 rounded-full shrink-0", agent.status === "active" ? "bg-[#34c759]" : "bg-[rgba(0,0,0,0.2)]")} />
+                <div key={agent.id} className="flex items-center gap-3 px-5 py-3.5 border-b border-border/50 last:border-0">
+                  <span className={cn("h-2 w-2 rounded-full shrink-0", agent.status === "active" ? "bg-[#34c759]" : "bg-muted-foreground/30")} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-[#1d1d1f] truncate">{agent.name}</p>
+                    <p className="text-[13px] font-medium text-foreground truncate">{agent.name}</p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
                       {agent.provider} · {agent.model}{agent.is_default && " · Default"}
                     </p>
                   </div>
                   {agent.auto_reply_enabled
-                    ? <Zap className="h-3.5 w-3.5 text-[#6366f1] shrink-0" />
-                    : <ZapOff className="h-3.5 w-3.5 text-[rgba(0,0,0,0.25)] shrink-0" />
+                    ? <Zap className="h-3.5 w-3.5 text-primary shrink-0" />
+                    : <ZapOff className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
                   }
                 </div>
               ))

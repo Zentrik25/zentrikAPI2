@@ -8,6 +8,8 @@ export interface Conversation {
   workspace_id: string;
   channel: "whatsapp";
   customer_phone: string;
+  customer_name: string | null;
+  customer_avatar_url: string | null;
   business_phone: string | null;
   status: ConversationStatus;
   bot_paused: boolean;

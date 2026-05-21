@@ -1,268 +1,142 @@
 "use client";
 
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { useOnboardingCallback, useOnboardingStatus, useStartOnboarding } from "@/features/onboarding/hooks/use-onboarding";
-import type { OnboardingStatusSession } from "@/features/onboarding/types";
-import { getStoredStateToken, clearStateToken } from "@/features/onboarding/api";
-import { AlertTriangle, CheckCircle2, Loader2, MessageCircle, XCircle } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  useConnectWhatsAppManual,
+  type ManualConnectInput,
+} from "@/features/channels/whatsapp/hooks/use-whatsapp-config";
+import { CheckCircle2 } from "lucide-react";
+import { useState } from "react";
 
 interface StepConnectWhatsAppProps {
   workspaceId: string;
   onComplete: () => void;
 }
 
-type OAuthState = "idle" | "starting" | "connecting" | "polling" | "connected" | "failed" | "cancelled";
+const schema = z.object({
+  waba_id: z.string().min(1, "Required"),
+  phone_number_id: z.string().min(1, "Required"),
+  access_token: z.string().min(10, "Required"),
+  display_phone_number: z.string().optional(),
+  business_id: z.string().optional(),
+});
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function StepConnectWhatsApp({ onComplete }: StepConnectWhatsAppProps) {
+  const [connected, setConnected] = useState(false);
+  const connectMutation = useConnectWhatsAppManual();
 
-export function StepConnectWhatsApp({ workspaceId, onComplete }: StepConnectWhatsAppProps) {
-  const [oauthState, setOAuthState] = useState<OAuthState>("idle");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [session, setSession] = useState<OnboardingStatusSession | null>(null);
-  const popupRef = useRef<Window | null>(null);
-  const startMutation = useStartOnboarding();
-  const callbackMutation = useOnboardingCallback();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ManualConnectInput>({
+    resolver: zodResolver(schema),
+  });
 
-  const isPolling = oauthState === "polling" || oauthState === "connecting";
-
-  const { data: statusData } = useOnboardingStatus(workspaceId, isPolling);
-
-  useEffect(() => {
-    if (!statusData) return;
-    setSession(statusData);
-
-    if (statusData.state === "completed") {
-      setOAuthState("connected");
-      clearStateToken(workspaceId);
-      onComplete();
-    } else if (statusData.state === "failed") {
-      setOAuthState("failed");
-      setErrorMessage(statusData.error_message || "WhatsApp connection failed");
-    }
-  }, [statusData, onComplete, workspaceId]);
-
-  // Close popup check
-  useEffect(() => {
-    if (oauthState !== "connecting") return;
-
-    const timer = setInterval(() => {
-      if (popupRef.current?.closed) {
-        setOAuthState("cancelled");
-        setErrorMessage("Connection was cancelled. Please try again.");
-        clearInterval(timer);
-      }
-    }, 500);
-
-    return () => clearInterval(timer);
-  }, [oauthState]);
-
-  const handleCallback = useCallback(
-    async (code: string, state: string) => {
-      const storedToken = getStoredStateToken(workspaceId);
-
-      // CSRF check — state from Meta must match stored state_token
-      if (storedToken && state !== storedToken) {
-        setOAuthState("failed");
-        setErrorMessage("Security error — state mismatch. Please try again.");
-        return;
-      }
-
-      setOAuthState("polling");
-      try {
-        await callbackMutation.mutateAsync({
-          state_token: state,
-          code,
-          redirect_uri: window.location.origin + "/dashboard/onboarding/callback",
-        });
-      } catch {
-        setOAuthState("failed");
-        setErrorMessage("Failed to complete Meta connection");
-      }
-    },
-    [callbackMutation, workspaceId],
-  );
-
-  // Check for redirect params on mount — handles top-level redirect fallback
-  // when the popup was blocked and the callback page bounced here instead.
-  useEffect(() => {
-    if (oauthState !== "idle") return;
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const state = params.get("state");
-    if (code && state) {
-      window.history.replaceState({}, "", window.location.pathname);
-      handleCallback(code, state);
-    }
-  }, [oauthState, handleCallback]);
-
-  async function handleConnect() {
-    setOAuthState("starting");
-    setErrorMessage(null);
-
-    if (!UUID_RE.test(workspaceId)) {
-      setOAuthState("failed");
-      setErrorMessage("Invalid workspace — please complete workspace creation first.");
-      return;
-    }
-
-    const redirectUri = window.location.origin + "/dashboard/onboarding/callback";
-
-    try {
-      const result = await startMutation.mutateAsync({
-        workspace_id: workspaceId,
-        redirect_uri: redirectUri,
-      });
-
-      if (!result.meta_oauth_url) {
-        throw new Error("No OAuth URL received");
-      }
-
-      const popup = window.open(
-        result.meta_oauth_url,
-        "meta-oauth",
-        "width=600,height=700,left=200,top=100",
-      );
-
-      if (popup) {
-        popupRef.current = popup;
-        setOAuthState("connecting");
-
-        const messageHandler = (event: MessageEvent) => {
-          if (event.origin !== window.location.origin) return;
-          const { code, state } = event.data || {};
-          if (code && state) {
-            popup.close();
-            window.removeEventListener("message", messageHandler);
-            handleCallback(code, state);
-          }
-        };
-        window.addEventListener("message", messageHandler);
-      } else {
-        window.location.href = result.meta_oauth_url;
-      }
-    } catch (error) {
-      setOAuthState("failed");
-      setErrorMessage(
-        error instanceof Error ? error.message : "Failed to start WhatsApp setup",
-      );
-    }
+  async function onSubmit(data: ManualConnectInput) {
+    await connectMutation.mutateAsync(data);
+    setConnected(true);
+    onComplete();
   }
 
-  function handleRetry() {
-    setOAuthState("idle");
-    setErrorMessage(null);
-    setSession(null);
-    clearStateToken(workspaceId);
+  if (connected) {
+    return (
+      <div className="dashboard-panel p-6 max-w-lg">
+        <div className="flex items-center gap-3 rounded-lg border border-[#34c759]/40 bg-[#34c759]/10 px-4 py-3">
+          <CheckCircle2 className="h-5 w-5 text-[#34c759] shrink-0" />
+          <div>
+            <p className="type-caption font-medium">WhatsApp connected</p>
+            <p className="type-micro text-muted-foreground">Your business number has been linked.</p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="dashboard-panel p-6 max-w-lg">
       <h2 className="type-tile-heading mb-1">Connect WhatsApp</h2>
       <p className="type-caption text-muted-foreground mb-6">
-        Link your WhatsApp Business account via Meta embedded signup.
+        Enter your Meta credentials. No Meta app approval needed — a system user token works immediately.
       </p>
 
-      {/* Idle state */}
-      {oauthState === "idle" && (
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="waba_id" className="type-micro">WABA ID</Label>
+          <Input
+            id="waba_id"
+            placeholder="123456789012345"
+            {...register("waba_id")}
+          />
+          {errors.waba_id && (
+            <p className="text-[12px] text-[#ef4444]">{errors.waba_id.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="phone_number_id" className="type-micro">Phone Number ID</Label>
+          <Input
+            id="phone_number_id"
+            placeholder="987654321098765"
+            {...register("phone_number_id")}
+          />
+          {errors.phone_number_id && (
+            <p className="text-[12px] text-[#ef4444]">{errors.phone_number_id.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="access_token" className="type-micro">System User Access Token</Label>
+          <Input
+            id="access_token"
+            type="password"
+            placeholder="EAAxxxxxxxx..."
+            {...register("access_token")}
+          />
+          {errors.access_token && (
+            <p className="text-[12px] text-[#ef4444]">{errors.access_token.message}</p>
+          )}
+          <p className="text-[11px] text-muted-foreground">
+            Meta Business Manager → System Users → Generate token
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="display_phone_number" className="type-micro">
+            Display phone <span className="text-muted-foreground">(optional — auto-fetched)</span>
+          </Label>
+          <Input
+            id="display_phone_number"
+            placeholder="+1 415 555 2671"
+            {...register("display_phone_number")}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="business_id" className="type-micro">
+            Business ID <span className="text-muted-foreground">(optional)</span>
+          </Label>
+          <Input
+            id="business_id"
+            placeholder="112233445566778"
+            {...register("business_id")}
+          />
+        </div>
+
         <Button
-          onClick={handleConnect}
+          type="submit"
           size="pill"
-          className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white"
+          className="w-full mt-2"
+          disabled={isSubmitting || connectMutation.isPending}
         >
-          <MessageCircle className="h-4 w-4" />
-          Connect WhatsApp
+          {connectMutation.isPending ? "Verifying with Meta…" : "Connect WhatsApp"}
         </Button>
-      )}
-
-      {/* Starting */}
-      {oauthState === "starting" && (
-        <div className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <span className="type-caption">Starting Meta connection...</span>
-        </div>
-      )}
-
-      {/* Connecting (popup) */}
-      {oauthState === "connecting" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-lg border border-chart-3/40 bg-chart-3/10 px-4 py-3">
-            <Loader2 className="h-5 w-5 animate-spin text-chart-3" />
-            <div>
-              <p className="type-caption font-medium">Awaiting authorization</p>
-              <p className="type-micro text-muted-foreground">
-                Complete the Meta popup. If it was blocked, check for a new window.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Polling */}
-      {oauthState === "polling" && (
-        <div className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <div>
-            <p className="type-caption font-medium">Connecting WhatsApp</p>
-            <p className="type-micro text-muted-foreground">
-              Status: {session?.state?.replace(/_/g, " ") || "Verifying..."}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Connected */}
-      {oauthState === "connected" && (
-        <div className="flex items-center gap-3 rounded-lg border border-chart-2/40 bg-chart-2/10 px-4 py-3">
-          <CheckCircle2 className="h-5 w-5 text-chart-2" />
-          <div>
-            <p className="type-caption font-medium">WhatsApp connected</p>
-            <p className="type-micro text-muted-foreground">
-              Your business number has been linked.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Failed */}
-      {oauthState === "failed" && (
-        <div className="space-y-4">
-          <div className="rounded-lg border-l-4 border-destructive bg-destructive/5 px-4 py-3">
-            <div className="flex items-start gap-3">
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-              <div>
-                <p className="type-caption font-medium text-destructive">
-                  Connection failed
-                </p>
-                <p className="type-micro text-muted-foreground">
-                  {errorMessage || "An unknown error occurred."}
-                </p>
-              </div>
-            </div>
-          </div>
-          <Button onClick={handleRetry} size="pill" variant="outline" className="w-full">
-            Retry Connection
-          </Button>
-        </div>
-      )}
-
-      {/* Cancelled */}
-      {oauthState === "cancelled" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-lg border border-chart-3/40 bg-chart-3/10 px-4 py-3">
-            <AlertTriangle className="h-5 w-5 text-chart-3" />
-            <div>
-              <p className="type-caption font-medium">Connection cancelled</p>
-              <p className="type-micro text-muted-foreground">
-                The Meta authorization was closed without completing.
-              </p>
-            </div>
-          </div>
-          <Button onClick={handleRetry} size="pill" variant="outline" className="w-full">
-            Try Again
-          </Button>
-        </div>
-      )}
+      </form>
     </div>
   );
 }

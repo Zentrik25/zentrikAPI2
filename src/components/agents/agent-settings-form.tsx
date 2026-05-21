@@ -103,6 +103,7 @@ export function AgentSettingsForm({ agent, workspaceId }: AgentSettingsFormProps
     resolver: zodResolver(updateAgentSchema),
     defaultValues: {
       name: agent.name,
+      business_name: agent.business_name ?? "",
       business_description: agent.business_description ?? "",
       tone: agent.tone ?? "",
       response_style: agent.response_style,
@@ -120,6 +121,7 @@ export function AgentSettingsForm({ agent, workspaceId }: AgentSettingsFormProps
   useEffect(() => {
     reset({
       name: agent.name,
+      business_name: agent.business_name ?? "",
       business_description: agent.business_description ?? "",
       tone: agent.tone ?? "",
       response_style: agent.response_style,
@@ -175,10 +177,19 @@ export function AgentSettingsForm({ agent, workspaceId }: AgentSettingsFormProps
 
         <div className="space-y-2">
           <Label htmlFor="name">Agent name</Label>
-          <Input id="name" {...register("name")} />
+          <Input id="name" placeholder="Molly" {...register("name")} />
+          <p className="type-micro text-muted-foreground">The AI persona's name — what customers see.</p>
           {errors.name && (
             <p className="type-micro text-destructive">{errors.name.message}</p>
           )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="business_name">Company / brand name</Label>
+          <Input id="business_name" placeholder="Acme Corp" {...register("business_name")} />
+          <p className="type-micro text-muted-foreground">
+            Your actual business name. Keeps the agent from thinking it <em>is</em> the company.
+          </p>
         </div>
 
         <div className="space-y-2">

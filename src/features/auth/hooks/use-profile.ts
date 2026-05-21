@@ -30,6 +30,18 @@ export function useUpdateProfile() {
   });
 }
 
+export function useUploadAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.uploadAvatar,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      toast.success("Avatar updated");
+    },
+    onError: (err: Error) => toast.error(err.message || "Failed to upload avatar"),
+  });
+}
+
 export function useDeleteAccount() {
   const { logout } = useAuth();
   const router = useRouter();

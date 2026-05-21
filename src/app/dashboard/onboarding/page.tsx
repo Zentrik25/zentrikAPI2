@@ -9,6 +9,7 @@ import { StepAddKnowledge } from "@/components/onboarding/step-add-knowledge";
 import { StepTestBot } from "@/components/onboarding/step-test-bot";
 import { StepGoLive } from "@/components/onboarding/step-go-live";
 import type { OnboardingStepKey } from "@/features/onboarding/types";
+import { useWhatsAppConfig } from "@/features/channels/whatsapp/hooks/use-whatsapp-config";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -80,6 +81,8 @@ export default function OnboardingPage() {
   const [completedSteps, setCompletedSteps] = useState<Set<OnboardingStepKey>>(new Set());
   const [failedStep, setFailedStep] = useState<OnboardingStepKey | null>(null);
 
+  const { data: waConfig } = useWhatsAppConfig();
+
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState<string | null>(null);
   const [agentId, setAgentId] = useState<string | null>(null);
@@ -123,6 +126,16 @@ export default function OnboardingPage() {
 
     setHydrated(true);
   }, []);
+
+  // If WhatsApp is already live, skip the connect step and jump to golive.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (currentStep !== "whatsapp") return;
+    if (waConfig?.status !== "active") return;
+
+    setCompletedSteps((prev) => new Set([...prev, "whatsapp"]));
+    setCurrentStep("golive");
+  }, [hydrated, currentStep, waConfig]);
 
   const advance = useCallback((key: OnboardingStepKey) => {
     setCompletedSteps((prev) => new Set([...prev, key]));
@@ -256,10 +269,10 @@ export default function OnboardingPage() {
         />
       )}
 
-      {currentStep === "golive" && workspaceId && workspaceName && (
+      {currentStep === "golive" && workspaceId && (
         <StepGoLive
           workspaceId={workspaceId}
-          workspaceName={workspaceName}
+          workspaceName={workspaceName ?? "Your workspace"}
           summary={summaryItems}
           onComplete={handleGoLive}
         />

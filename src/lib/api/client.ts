@@ -500,7 +500,7 @@ export class ApiClient {
           method: "POST",
           auth: false,
           retryOnUnauthorized: false,
-          body: { refresh: refreshToken },
+          body: { refresh_token: refreshToken },
         },
       )
         .then(resolveTokenPayload)

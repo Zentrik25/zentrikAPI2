@@ -1,20 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2 } from "lucide-react";
+import { Camera, Eye, EyeOff, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   useProfile,
   useUpdateProfile,
+  useUploadAvatar,
   useDeleteAccount,
 } from "@/features/auth/hooks/use-profile";
 
 const profileSchema = z.object({
   full_name: z.string().min(1, "Name is required").max(255),
   email: z.string().email("Valid email required"),
+  phone_number: z.string().max(50).optional().or(z.literal("")),
+  whatsapp_number: z.string().max(50).optional().or(z.literal("")),
+  bio: z.string().max(500).optional().or(z.literal("")),
   current_password: z.string().optional(),
 });
 
@@ -48,14 +52,29 @@ export default function SettingsPage() {
   const { data: profile, isLoading, isError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
   const updatePassword = useUpdateProfile();
+  const uploadAvatar = useUploadAvatar();
   const deleteAccount = useDeleteAccount();
 
   const [deleting, setDeleting] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [showProfilePassword, setShowProfilePassword] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const profileForm = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { full_name: "", email: "", current_password: "" },
+    defaultValues: {
+      full_name: "",
+      email: "",
+      phone_number: "",
+      whatsapp_number: "",
+      bio: "",
+      current_password: "",
+    },
   });
 
   const passwordForm = useForm<PasswordFormData>({
@@ -67,7 +86,14 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (profile) {
-      resetProfile({ full_name: profile.full_name, email: profile.email });
+      resetProfile({
+        full_name: profile.full_name,
+        email: profile.email,
+        phone_number: profile.phone_number ?? "",
+        whatsapp_number: profile.whatsapp_number ?? "",
+        bio: profile.bio ?? "",
+      });
+      if (profile.avatar_url) setAvatarPreview(profile.avatar_url);
     }
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,7 +103,10 @@ export default function SettingsPage() {
   function onProfileSubmit(data: ProfileFormData) {
     updateProfile.mutate({
       full_name: data.full_name,
-      email: data.email,
+      email: emailChanged ? data.email : undefined,
+      phone_number: data.phone_number || null,
+      whatsapp_number: data.whatsapp_number || null,
+      bio: data.bio || null,
       current_password: data.current_password || undefined,
     });
   }
@@ -89,17 +118,24 @@ export default function SettingsPage() {
     );
   }
 
+  function onAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarPreview(URL.createObjectURL(file));
+    uploadAvatar.mutate(file);
+  }
+
+  const initials = profile
+    ? (profile.full_name || profile.email).charAt(0).toUpperCase()
+    : "?";
+
   return (
     <div>
-      <PageHeader
-        title="Settings"
-        description="Manage your account and preferences."
-      />
+      <PageHeader title="Settings" description="Manage your account and preferences." />
 
-      {/* Loading skeletons */}
       {isLoading && (
         <div className="space-y-6">
-          {[3, 4, 2].map((rows, i) => (
+          {[4, 4, 2].map((rows, i) => (
             <div key={i} className={cardClass}>
               <div className="mb-5 h-5 w-28 animate-pulse rounded-md bg-[rgba(0,0,0,0.07)]" />
               <div className="space-y-4">
@@ -112,10 +148,9 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Error */}
       {!isLoading && isError && (
         <div className={cardClass}>
-          <p className="text-[15px] text-[#1d1d1f] font-medium">Failed to load settings</p>
+          <p className="text-[15px] font-medium text-[#1d1d1f]">Failed to load settings</p>
           <p className="mt-1 text-[13px] text-[rgba(0,0,0,0.5)]">Could not retrieve your account details.</p>
           <button
             type="button"
@@ -127,16 +162,63 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Content */}
       {!isLoading && !isError && profile && (
         <div className="space-y-6">
+
+          {/* Avatar */}
+          <div className={cardClass}>
+            <div className="mb-5">
+              <h3 className="text-[17px] font-semibold text-[#1d1d1f]">Profile picture</h3>
+              <p className="mt-0.5 text-[13px] text-[rgba(0,0,0,0.5)]">
+                JPEG, PNG, WebP or GIF — max 5 MB.
+              </p>
+            </div>
+            <div className="flex items-center gap-5">
+              <div className="relative h-20 w-20 shrink-0">
+                {avatarPreview ? (
+                  <img
+                    src={avatarPreview}
+                    alt="Avatar"
+                    className="h-20 w-20 rounded-full object-cover border border-[rgba(0,0,0,0.1)]"
+                  />
+                ) : (
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#6366f1]/[0.12] text-[28px] font-semibold text-[#6366f1]">
+                    {initials}
+                  </div>
+                )}
+                {uploadAvatar.isPending && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
+                    <Loader2 className="h-5 w-5 animate-spin text-white" />
+                  </div>
+                )}
+              </div>
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  onChange={onAvatarChange}
+                />
+                <button
+                  type="button"
+                  disabled={uploadAvatar.isPending}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[rgba(0,0,0,0.14)] bg-white px-4 py-2 text-[13px] font-medium text-[#1d1d1f] hover:bg-[rgba(0,0,0,0.04)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Camera className="h-4 w-4" />
+                  Change photo
+                </button>
+              </div>
+            </div>
+          </div>
 
           {/* Profile */}
           <div className={cardClass}>
             <div className="mb-5">
               <h3 className="text-[17px] font-semibold text-[#1d1d1f]">Profile</h3>
               <p className="mt-0.5 text-[13px] text-[rgba(0,0,0,0.5)]">
-                Update your name and email address.
+                Update your personal information.
               </p>
             </div>
 
@@ -150,9 +232,7 @@ export default function SettingsPage() {
                   {...profileForm.register("full_name")}
                 />
                 {profileForm.formState.errors.full_name && (
-                  <p className="text-[12px] text-[#ff3b30]">
-                    {profileForm.formState.errors.full_name.message}
-                  </p>
+                  <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.full_name.message}</p>
                 )}
               </div>
 
@@ -166,27 +246,78 @@ export default function SettingsPage() {
                   {...profileForm.register("email")}
                 />
                 {profileForm.formState.errors.email && (
-                  <p className="text-[12px] text-[#ff3b30]">
-                    {profileForm.formState.errors.email.message}
-                  </p>
+                  <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.email.message}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="phone_number" className={labelClass}>Phone number</label>
+                  <input
+                    id="phone_number"
+                    type="tel"
+                    placeholder="+1 555 000 0000"
+                    className={inputClass}
+                    {...profileForm.register("phone_number")}
+                  />
+                  {profileForm.formState.errors.phone_number && (
+                    <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.phone_number.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="whatsapp_number" className={labelClass}>WhatsApp number</label>
+                  <input
+                    id="whatsapp_number"
+                    type="tel"
+                    placeholder="+1 555 000 0000"
+                    className={inputClass}
+                    {...profileForm.register("whatsapp_number")}
+                  />
+                  {profileForm.formState.errors.whatsapp_number && (
+                    <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.whatsapp_number.message}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="bio" className={labelClass}>Bio</label>
+                <textarea
+                  id="bio"
+                  rows={3}
+                  placeholder="Tell us a little about yourself..."
+                  className={`${inputClass} resize-none`}
+                  {...profileForm.register("bio")}
+                />
+                {profileForm.formState.errors.bio && (
+                  <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.bio.message}</p>
                 )}
               </div>
 
               {emailChanged && (
                 <div className="space-y-1.5">
                   <label htmlFor="profile_current_password" className={labelClass}>
-                    Current password <span className="font-normal text-[rgba(0,0,0,0.45)]">(required to change email)</span>
+                    Current password{" "}
+                    <span className="font-normal text-[rgba(0,0,0,0.45)]">(required to change email)</span>
                   </label>
-                  <input
-                    id="profile_current_password"
-                    type="password"
-                    className={inputClass}
-                    {...profileForm.register("current_password")}
-                  />
+                  <div className="relative">
+                    <input
+                      id="profile_current_password"
+                      type={showProfilePassword ? "text" : "password"}
+                      className={`${inputClass} pr-10`}
+                      {...profileForm.register("current_password")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowProfilePassword((v) => !v)}
+                      className="absolute inset-y-0 right-3 flex items-center text-[rgba(0,0,0,0.35)] hover:text-[rgba(0,0,0,0.6)] transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showProfilePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {profileForm.formState.errors.current_password && (
-                    <p className="text-[12px] text-[#ff3b30]">
-                      {profileForm.formState.errors.current_password.message}
-                    </p>
+                    <p className="text-[12px] text-[#ff3b30]">{profileForm.formState.errors.current_password.message}</p>
                   )}
                 </div>
               )}
@@ -206,54 +337,76 @@ export default function SettingsPage() {
           <div className={cardClass}>
             <div className="mb-5">
               <h3 className="text-[17px] font-semibold text-[#1d1d1f]">Password</h3>
-              <p className="mt-0.5 text-[13px] text-[rgba(0,0,0,0.5)]">
-                Change your account password.
-              </p>
+              <p className="mt-0.5 text-[13px] text-[rgba(0,0,0,0.5)]">Change your account password.</p>
             </div>
 
             <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="current_password" className={labelClass}>Current password</label>
-                <input
-                  id="current_password"
-                  type="password"
-                  className={inputClass}
-                  {...passwordForm.register("current_password")}
-                />
+                <div className="relative">
+                  <input
+                    id="current_password"
+                    type={showCurrentPassword ? "text" : "password"}
+                    className={`${inputClass} pr-10`}
+                    {...passwordForm.register("current_password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((v) => !v)}
+                    className="absolute inset-y-0 right-3 flex items-center text-[rgba(0,0,0,0.35)] hover:text-[rgba(0,0,0,0.6)] transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {passwordForm.formState.errors.current_password && (
-                  <p className="text-[12px] text-[#ff3b30]">
-                    {passwordForm.formState.errors.current_password.message}
-                  </p>
+                  <p className="text-[12px] text-[#ff3b30]">{passwordForm.formState.errors.current_password.message}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="new_password" className={labelClass}>New password</label>
-                <input
-                  id="new_password"
-                  type="password"
-                  className={inputClass}
-                  {...passwordForm.register("new_password")}
-                />
+                <div className="relative">
+                  <input
+                    id="new_password"
+                    type={showNewPassword ? "text" : "password"}
+                    className={`${inputClass} pr-10`}
+                    {...passwordForm.register("new_password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    className="absolute inset-y-0 right-3 flex items-center text-[rgba(0,0,0,0.35)] hover:text-[rgba(0,0,0,0.6)] transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {passwordForm.formState.errors.new_password && (
-                  <p className="text-[12px] text-[#ff3b30]">
-                    {passwordForm.formState.errors.new_password.message}
-                  </p>
+                  <p className="text-[12px] text-[#ff3b30]">{passwordForm.formState.errors.new_password.message}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="confirm_password" className={labelClass}>Confirm new password</label>
-                <input
-                  id="confirm_password"
-                  type="password"
-                  className={inputClass}
-                  {...passwordForm.register("confirm_password")}
-                />
+                <div className="relative">
+                  <input
+                    id="confirm_password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    className={`${inputClass} pr-10`}
+                    {...passwordForm.register("confirm_password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    className="absolute inset-y-0 right-3 flex items-center text-[rgba(0,0,0,0.35)] hover:text-[rgba(0,0,0,0.6)] transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {passwordForm.formState.errors.confirm_password && (
-                  <p className="text-[12px] text-[#ff3b30]">
-                    {passwordForm.formState.errors.confirm_password.message}
-                  </p>
+                  <p className="text-[12px] text-[#ff3b30]">{passwordForm.formState.errors.confirm_password.message}</p>
                 )}
               </div>
 

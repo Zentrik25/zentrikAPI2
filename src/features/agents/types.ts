@@ -8,6 +8,7 @@ export interface Agent {
   id: string;
   workspace_id: string;
   name: string;
+  business_name: string | null;
   status: AgentStatus;
   is_default: boolean;
   tone: string | null;
@@ -75,6 +76,7 @@ export type CreateAgentInput = z.infer<typeof createAgentSchema> & {
 // Full update form
 export const updateAgentSchema = z.object({
   name: z.string().min(1, "Name is required").max(100).optional(),
+  business_name: z.string().max(200).nullable().optional(),
   business_description: z.string().max(2000).nullable().optional(),
   tone: z.string().max(64).nullable().optional(),
   response_style: z
@@ -94,3 +96,37 @@ export const updateAgentSchema = z.object({
 });
 
 export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
+
+// ── Guardrail types ───────────────────────────────────────────────────────
+
+export type GuardrailAction = "send_reply" | "fallback" | "handoff" | "ignore";
+
+export interface GuardrailLog {
+  id: string;
+  agent_id: string | null;
+  conversation_id: string | null;
+  action: GuardrailAction;
+  flags: string[];
+  reason: string | null;
+  customer_message_preview: string | null;
+  created_at: string;
+}
+
+export interface GuardrailLogList {
+  items: GuardrailLog[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface GuardrailTestInput {
+  customer_message: string;
+  ai_reply: string;
+}
+
+export interface GuardrailTestResult {
+  action: GuardrailAction;
+  flags: string[];
+  reason: string | null;
+  checks_passed: boolean;
+}
